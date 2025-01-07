@@ -65,7 +65,7 @@ graph LR
 #### Parameters (Runtime-Adjustable)
 | **Parameter Name**     | **Type**        | **Default Value**  | **Description**                                      |
 |------------------------|-----------------|--------------------|------------------------------------------------------|
-| `steering_angle_limit` | `int`           | `10`               | Steering angle limit for the output of lateral control.|
+| `steering_angle_limit` | `float64`           | `10`               | Steering angle limit for the output of lateral control.|
 
 ## Testing
 
