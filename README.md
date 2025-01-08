@@ -1,13 +1,13 @@
 # Lateral Control
-
 ROS2 lateral control package for Team Blaze.
 
-## Overview
+## Main Contributor
+[@jia0198s](https://git.hs-coburg.de/jia0198s)
 
+## Overview
 This package receives the input of current orientation from localization package, desired orientation from local planning package and output the desired steering angle to the actuator.
 
 ## Table of Contents
-
 - [Architecture Diagram](#architecture-diagram)
 - [Nodes](#nodes)
 - [Installation](#installation)
@@ -16,7 +16,6 @@ This package receives the input of current orientation from localization package
 - [License](#license)
 
 ## Architecture diagram
-
 ```mermaid
 graph LR
     ego_vehicle_orientation["/ego_vehicle/orientation"]
@@ -30,9 +29,7 @@ graph LR
 ```
 
 ## Nodes
-
 ### Node: `lateral_control`
-
 #### Topics
 | **Topic Name**         | **Input/Output**                  |**Type**                  | **Description**                                       |
 |------------------------|---------------------------|---------------------------|-------------------------------------------------------|
@@ -69,7 +66,6 @@ ros2 launch lateral_control lateral_control.launch.py
 ```
 
 ## Testing
-
 ### Unit Tests
 To run the unit tests for this package, use the following command:
 
