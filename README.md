@@ -2,7 +2,7 @@
 ROS2 lateral control package for Team Blaze.
 
 ## Main Contributor
-[@jia0198s](https://git.hs-coburg.de/jia0198s)
+[Jia Yong Lau](https://git.hs-coburg.de/jia0198s)
 
 ## Overview
 This package receives the input of current orientation from localization package, desired orientation from local planning package and output the desired steering angle to the actuator.
