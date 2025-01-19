@@ -5,7 +5,7 @@ ROS2 lateral control package for Team Blaze.
 [Jia Yong Lau](https://git.hs-coburg.de/jia0198s)
 
 ## Overview
-This package receives the input of current position and orientation of ego-vehicle from localization package through Optitrack, desired poses from local planning package and output the desired steering angle to the actuator. Both the subscribed input topics consists of both position and orientation but this submodule will only process orientation related data. Position related data will be handled by longitudinal control submodule.
+This package receives the input of current position and orientation of ego-vehicle from localization package through Optitrack, desired poses from local planning package and output the desired steering angle to the actuator. Both the subscribed input topics consists of both position and orientation but this submodule will only process orientation related data. Position related data will be handled by [longitudinal control](https://git.hs-coburg.de/TEAM_BLAZE/longitudinal_control) submodule.
 
 ## Table of Contents
 - [Architecture Diagram](#architecture-diagram)
