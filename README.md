@@ -5,7 +5,7 @@ ROS2 lateral control package for Team Blaze.
 [Jia Yong Lau](https://git.hs-coburg.de/jia0198s)
 
 ## Overview
-This package receives the input of current orientation from localization package, desired orientation from local planning package and output the desired steering angle to the actuator.
+This package receives the input of current position and orientation of ego-vehicle from localization package through Optitrack, desired poses from local planning package and output the desired steering angle to the actuator. Both the subscribed input topics consists of both position and orientation but this submodule will only process orientation related data. Position related data will be handled by longitudinal control submodule.
 
 ## Table of Contents
 - [Architecture Diagram](#architecture-diagram)
@@ -18,13 +18,13 @@ This package receives the input of current orientation from localization package
 ## Architecture diagram
 ```mermaid
 graph LR
-    ego_vehicle_orientation["/ego_vehicle/orientation"]
-    goal_orientation["/goal_orientation"]
+    pose_modelcars["/pose_modelcars"]
+    poses["/poses"]
     lateral_control["lateral_control"]
     steering_angle["/steering angle"]
     
-    ego_vehicle_orientation --> lateral_control
-    goal_orientation --> lateral_control
+    pose_modelcars --> lateral_control
+    poses --> lateral_control
     lateral_control --> steering_angle
 ```
 
@@ -34,7 +34,7 @@ graph LR
 | **Topic Name**         | **Input/Output**                  |**Type**                  | **Description**                                       |
 |------------------------|---------------------------|---------------------------|-------------------------------------------------------|
 | `/pose_modelcars` | `Input`|`mocap_msgs`| Current position and orientation of the ego vehicle from Optitrack.     |
-| `/poses` | `Input`|`nav_msgs/msg/Path`| Array of waypoints to be achieved by the ego vehicle.     |
+| `/poses` | `Input`|`nav_msgs/msg/Path`| Array of desired poses to be achieved by the ego vehicle.     |
 | `/steering_angle`      | `Output`|`std_msgs/msg/Float32`    | Desired steering angle output by the lateral controller to the actuator.|
 
 
