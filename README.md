@@ -33,15 +33,15 @@ graph LR
 #### Topics
 | **Topic Name**         | **Input/Output**                  |**Type**                  | **Description**                                       |
 |------------------------|---------------------------|---------------------------|-------------------------------------------------------|
-| `/ego_vehicle/orientation` | `Input`|`geometry_msgs/Quaternion`| Current orientation of the ego vehicle.     |
-| `/goal_orientation` | `Input`|`geometry_msgs/Quaternion`| Desired orientation to be achieved by the ego vehicle.     |
-| `/steering_angle`      | `Output`|`std_msgs/msg/Float64`    | Desired steering angle output by the lateral controller to the actuator.|
+| `/pose_modelcars` | `Input`|`mocap_msgs`| Current position and orientation of the ego vehicle from Optitrack.     |
+| `/poses` | `Input`|`nav_msgs/msg/Path`| Array of waypoints to be achieved by the ego vehicle.     |
+| `/steering_angle`      | `Output`|`std_msgs/msg/Float32`    | Desired steering angle output by the lateral controller to the actuator.|
 
 
 #### Parameters (Runtime-Adjustable)
 | **Parameter Name**     | **Type**        | **Default Value**  | **Description**                                      |
 |------------------------|-----------------|--------------------|------------------------------------------------------|
-| `steering_angle_limit` | `float64`           | `10`               | Steering angle limit for the output of lateral control.|
+| `steering_angle_limit` | `float32`           | `10`               | Steering angle limit for the output of lateral control.|
 
 ## Installation
 1. Clone the repository:
