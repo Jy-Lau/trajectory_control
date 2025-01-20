@@ -5,7 +5,7 @@ ROS2 lateral control package for Team Blaze.
 [Jia Yong Lau](https://git.hs-coburg.de/jia0198s)
 
 ## Overview
-This package receives the input of current position and orientation of ego-vehicle from localization package through Optitrack, desired poses from local planning package and output the desired steering angle to the actuator. Both the subscribed input topics consists of both position and orientation but this submodule will only process orientation related data. Position related data will be handled by [longitudinal control](https://git.hs-coburg.de/TEAM_BLAZE/longitudinal_control) submodule.
+This package receives the input of current position, orientation, linear velocity and angular velocity of ego-vehicle from localization package, desired path from local planning package and output the desired steering angle to the actuator. Both the subscribed input topics /odom and /path consists of both position and orientation data but this submodule will only process orientation related data. Position related data will be handled by [longitudinal control](https://git.hs-coburg.de/TEAM_BLAZE/longitudinal_control) submodule.
 
 ## Table of Contents
 - [Architecture Diagram](#architecture-diagram)
@@ -18,14 +18,15 @@ This package receives the input of current position and orientation of ego-vehic
 ## Architecture diagram
 ```mermaid
 graph LR
-    pose_modelcars["/pose_modelcars"]
-    poses["/poses"]
-    lateral_control["lateral_control"]
+    odom["/odom"]
+    path["/path"]
+    lateral_control["lateral_control"]:::ellipseClass
     steering_angle["/steering angle"]
     
-    pose_modelcars --> lateral_control
-    poses --> lateral_control
+    odom --> lateral_control
+    path --> lateral_control
     lateral_control --> steering_angle
+    classDef ellipseClass fill:#00008B,stroke:#333,stroke-width:2px,rx:50,ry:25;
 ```
 
 ## Nodes
@@ -33,8 +34,8 @@ graph LR
 #### Topics
 | **Topic Name**         | **Input/Output**                  |**Type**                  | **Description**                                       |
 |------------------------|---------------------------|---------------------------|-------------------------------------------------------|
-| `/pose_modelcars` | `Input`|`mocap_msgs`| Current position and orientation of the ego vehicle from Optitrack.     |
-| `/poses` | `Input`|`nav_msgs/msg/Path`| Array of desired poses to be achieved by the ego vehicle.     |
+| `/odom` | `Input`|`nav_msgs/msg/Odometry`| Current position, orientation, linear velocity and angular velocity of the ego vehicle.     |
+| `/path` | `Input`|`nav_msgs/msg/Path`| Array of desired poses to be achieved by the ego vehicle.     |
 | `/steering_angle`      | `Output`|`std_msgs/msg/Float32`    | Desired steering angle output by the lateral controller to the actuator.|
 
 
@@ -50,7 +51,7 @@ graph LR
 ```
 2. Build the package:
 ```bash
- colcon build --packages-select lateral_control
+ colcon build --packages-select-up-to lateral_control
 ```
 3. Source the workspace:
 ```bash
