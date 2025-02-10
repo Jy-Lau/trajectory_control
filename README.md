@@ -35,7 +35,7 @@ graph LR
 | **Topic Name**         | **Input/Output**                  |**Type**                  | **Description**                                       |
 |------------------------|---------------------------|---------------------------|-------------------------------------------------------|
 | `/odom` | `Input`|`nav_msgs/msg/Odometry`| Current position, orientation, linear velocity and angular velocity of the ego vehicle.     |
-| `/trajectory_point` | `Input`|`custom_msgs/msg/TrajectoryPoint`| Array of desired poses, orientation, linear and angular velocity to be achieved by the ego vehicle.     |
+| `/trajectory_point` | `Input`|`custom_msg/msg/TrajectoryPoint`| Array of desired poses, orientation, linear and angular velocity to be achieved by the ego vehicle.     |
 | `/cmd_ackermann`      | `Output`|`ackermann_msgs/msg/AckermannDrive`    | Desired steering_angle, steering_angle_velocity, speed, acceleration and jerk to the actuator.|
 
 

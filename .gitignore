@@ -31,5 +31,5 @@ AMENT_IGNORE
 
 # Ackermann msgs and custom msgs
 src/ackermann_msgs/
-src/custom_msgs/
+src/custom_msg/
 
