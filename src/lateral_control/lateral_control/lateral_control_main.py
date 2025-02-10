@@ -5,7 +5,7 @@ from rclpy.node import Node
 from std_msgs.msg import Float32
 from nav_msgs.msg import Odometry, Path
 from rcl_interfaces.msg import SetParametersResult
-from custom_msgs.msg import TrajectoryPoint
+from custom_msg.msg import TrajectoryPoint
 from ackermann_msgs.msg import AckermannDrive
 
 class LateralControl(Node):
