@@ -1,0 +1,9 @@
+repositories:
+  custom_msgs:
+    type: git
+    url: git@git.hs-coburg.de:TEAM_BLAZE/custom_msgs.git
+    version: main
+  ackermann_msgs:
+    type: git
+    url: git@github.com:ros-drivers/ackermann_msgs.git
+    version: ros2

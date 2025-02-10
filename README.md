@@ -19,13 +19,13 @@ This package receives the input of current position, orientation, linear velocit
 ```mermaid
 graph LR
     odom["/odom"]
-    path["/path"]
+    trajectory_point["/trajectory_point"]
     lateral_control["lateral_control"]:::ellipseClass
-    steering_angle["/steering angle"]
+    cmd_ackermann["/cmd_ackermann"]
     
     odom --> lateral_control
-    path --> lateral_control
-    lateral_control --> steering_angle
+    trajectory_point --> lateral_control
+    lateral_control --> cmd_ackermann
     classDef ellipseClass fill:#00008B,stroke:#333,stroke-width:2px,rx:50,ry:25;
 ```
 
@@ -35,8 +35,8 @@ graph LR
 | **Topic Name**         | **Input/Output**                  |**Type**                  | **Description**                                       |
 |------------------------|---------------------------|---------------------------|-------------------------------------------------------|
 | `/odom` | `Input`|`nav_msgs/msg/Odometry`| Current position, orientation, linear velocity and angular velocity of the ego vehicle.     |
-| `/path` | `Input`|`nav_msgs/msg/Path`| Array of desired poses to be achieved by the ego vehicle.     |
-| `/steering_angle`      | `Output`|`std_msgs/msg/Float32`    | Desired steering angle output by the lateral controller to the actuator.|
+| `/trajectory_point` | `Input`|`custom_msgs/msg/TrajectoryPoint`| Array of desired poses, orientation, linear and angular velocity to be achieved by the ego vehicle.     |
+| `/cmd_ackermann`      | `Output`|`ackermann_msgs/msg/AckermannDrive`    | Desired steering_angle, steering_angle_velocity, speed, acceleration and jerk to the actuator.|
 
 
 #### Parameters (Runtime-Adjustable)
@@ -49,11 +49,20 @@ graph LR
 ```bash
  git clone https://git.hs-coburg.de/TEAM_BLAZE/lateral_control.git
 ```
-2. Build the package:
+2. Install vcs tool:
 ```bash
- colcon build --packages-select-up-to lateral_control
+ sudo apt install python3-vcstool
 ```
-3. Source the workspace:
+3. Clone dependencies:
+```bash
+ cd lateral_control
+ vcs import --recursive src/ < dependencies.repos
+```
+4. Build the package:
+```bash
+ colcon build
+```
+5. Source the workspace:
 ```bash
  source install/setup.bash
 ```
