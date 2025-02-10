@@ -26,10 +26,10 @@ class LateralControl(Node):
     def publish_message(self):
         msg = AckermannDrive()
         msg.steering_angle = self.steering_angle_limit # desired virtual angle (radians)
-        msg.steering_angle_velocity=1 # desired rate of change (radians/s), keep at 1 for component demo
-        msg.speed=1                   # desired forward speed (m/s), keep at 1 for component demo
-        msg.acceleration=1            # desired acceleration (m/s^2), keep at 1 for component demo
-        msg.jerk=1                    # desired jerk (m/s^3), keep at 1 for component demo
+        msg.steering_angle_velocity=1.0 # desired rate of change (radians/s), keep at 1 for component demo
+        msg.speed=1.0                   # desired forward speed (m/s), keep at 1 for component demo
+        msg.acceleration=1.0           # desired acceleration (m/s^2), keep at 1 for component demo
+        msg.jerk=1.0                    # desired jerk (m/s^3), keep at 1 for component demo
         self.publisher_cmd_ackermann.publish(msg)
         self.get_logger().info(f'Published steering angle: {msg.data}')
 
