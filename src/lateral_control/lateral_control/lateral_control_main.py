@@ -31,7 +31,7 @@ class LateralControl(Node):
         msg.acceleration=1.0           # desired acceleration (m/s^2), keep at 1 for component demo
         msg.jerk=1.0                    # desired jerk (m/s^3), keep at 1 for component demo
         self.publisher_cmd_ackermann.publish(msg)
-        self.get_logger().info(f'Published steering angle: {msg.data}')
+        self.get_logger().info(f'Published {msg}')
 
     def callbackOdom(self, msg):
         position = msg.pose.pose.position
