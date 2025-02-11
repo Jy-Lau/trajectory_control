@@ -5,7 +5,7 @@ ROS2 lateral control package for Team Blaze.
 [Jia Yong Lau](https://git.hs-coburg.de/jia0198s)
 
 ## Overview
-This package receives the input of current position, orientation, linear velocity and angular velocity of ego-vehicle from [localization](https://git.hs-coburg.de/TEAM_BLAZE/localization), desired position, orientation, linear velocity and angular velocity from [local planning](https://git.hs-coburg.de/TEAM_BLAZE/local_planning) and output them to the ackermann actuator. Algorithm such as Pure Pursuit Controller will be developed in the future to ensure the current ego-vehicle position, orientation and velocity is always following the desired position, orientation and velocity.
+This package receives the input of current position, orientation, linear velocity and angular velocity of ego-vehicle from [localization](https://git.hs-coburg.de/TEAM_BLAZE/localization), desired position, orientation, linear velocity and angular velocity from [local planning](https://git.hs-coburg.de/TEAM_BLAZE/local_planning) and output them as [ackermann_msgs](https://github.com/ros-drivers/ackermann_msgs/tree/ros2) to the [Ackermann steering system](https://en.wikipedia.org/wiki/Ackermann_steering_geometry). Algorithm such as [Pure Pursuit Controller](https://www.mathworks.com/help/nav/ug/pure-pursuit-controller.html) will be developed in the future to ensure the current ego-vehicle position, orientation and velocity is always following the desired position, orientation and velocity.
 
 ## Table of Contents
 - [Architecture Diagram](#architecture-diagram)
