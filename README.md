@@ -5,7 +5,7 @@ ROS2 lateral control package for Team Blaze.
 [Jia Yong Lau](https://git.hs-coburg.de/jia0198s)
 
 ## Overview
-This package receives the input of current position, orientation, linear velocity and angular velocity of ego-vehicle from localization package, desired path from local planning package and output the desired steering angle to the actuator. Both the subscribed input topics /odom and /path consists of both position and orientation data but this submodule will only process orientation related data. Position related data will be handled by [longitudinal control](https://git.hs-coburg.de/TEAM_BLAZE/longitudinal_control) submodule.
+This package receives the input of current position, orientation, linear velocity and angular velocity of ego-vehicle from [localization](https://git.hs-coburg.de/TEAM_BLAZE/localization), desired position, orientation, linear velocity and angular velocity from [local planning](https://git.hs-coburg.de/TEAM_BLAZE/local_planning) and output them to the ackermann actuator. Algorithm such as Pure Pursuit Controller will be developed in the future to ensure the current ego-vehicle position, orientation and velocity is always following the desired position, orientation and velocity.
 
 ## Table of Contents
 - [Architecture Diagram](#architecture-diagram)
