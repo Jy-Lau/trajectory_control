@@ -1,5 +1,5 @@
-# Lateral Control
-ROS2 lateral control package for Team Blaze.
+# Control
+ROS2 control package for Team Blaze.
 
 ## Main Contributor
 [Jia Yong Lau](https://git.hs-coburg.de/jia0198s)
@@ -20,17 +20,17 @@ This package receives the input of current position, orientation, linear velocit
 graph LR
     odom["/odom"]
     trajectory_point["/trajectory_point"]
-    lateral_control["lateral_control"]:::ellipseClass
+    control["control"]:::ellipseClass
     cmd_ackermann["/cmd_ackermann"]
     
-    odom --> lateral_control
-    trajectory_point --> lateral_control
-    lateral_control --> cmd_ackermann
+    odom --> control
+    trajectory_point --> control
+    control --> cmd_ackermann
     classDef ellipseClass fill:#00008B,stroke:#333,stroke-width:2px,rx:50,ry:25;
 ```
 
 ## Nodes
-### Node: `lateral_control`
+### Node: `control`
 #### Topics
 | **Topic Name**         | **Input/Output**                  |**Type**                  | **Description**                                       |
 |------------------------|---------------------------|---------------------------|-------------------------------------------------------|
@@ -42,12 +42,12 @@ graph LR
 #### Parameters (Runtime-Adjustable)
 | **Parameter Name**     | **Type**        | **Default Value**  | **Description**                                      |
 |------------------------|-----------------|--------------------|------------------------------------------------------|
-| `steering_angle_limit` | `float32`           | `10`               | Steering angle limit for the output of lateral control.|
+| `controller_mode` | `uint8`           | `1`               | Path tracking algorithm for controller (1 for Pure Pursuit, 2 for Stanley).|
 
 ## Installation
 1. Clone the repository:
 ```bash
- git clone https://git.hs-coburg.de/TEAM_BLAZE/lateral_control.git
+ git clone https://git.hs-coburg.de/TEAM_BLAZE/control.git
 ```
 2. Install vcs tool:
 ```bash
@@ -55,7 +55,7 @@ graph LR
 ```
 3. Clone dependencies:
 ```bash
- cd lateral_control
+ cd control
  vcs import --recursive src/ < dependencies.repos
 ```
 4. Build the package:
@@ -69,10 +69,10 @@ graph LR
 
 ## Usage
 ### Launching the Nodes
-To launch all of the nodes in lateral control package, run the following command:
+To launch all of the nodes in control package, run the following command:
 
 ```bash
-ros2 launch lateral_control lateral_control.launch.py
+ros2 launch control control.launch.py
 ```
 
 ## Testing
@@ -80,7 +80,7 @@ ros2 launch lateral_control lateral_control.launch.py
 To run the unit tests for this package, use the following command:
 
 ```bash
-colcon test --packages-select lateral_control
+colcon test --packages-select control
 ```
 
 ## License
