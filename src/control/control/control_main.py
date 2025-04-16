@@ -25,7 +25,7 @@ class Control(Node):
         except FileNotFoundError:
             print(f"Error: File not found at {yaml_file}")
         
-        self.declare_parameter('controller_mode', 1)
+        self.declare_parameter('controller_mode', 0)
         self.mode = math.radians(self.get_parameter('controller_mode').get_parameter_value().integer_value)
         self.max_steer = math.radians(controller_params['max_steer'])
         self.subscription_odom = self.create_subscription(Odometry, '/odom', self.callbackOdom, 10)
@@ -51,20 +51,21 @@ class Control(Node):
         if self.cur_position is None:
             return None
         self.get_logger().info(f'Received TrajectoryPoint message with {len(msg.poses)} of poses and {len(msg.velocities)} of velocities')
-
+        steering_angle=0.0
         if self.mode == 1: #Run pure pursuit algorithm
             lookahead_pose,lookahead_velocity = self.find_lookahead_point(msg.poses,msg.velocities)
             steering_angle = self.calculate_steering_angle(lookahead_pose)
-
         elif self.mode == 2: #Run stanley algorithm
             pass
-        msg = AckermannDrive()
-        msg.steering_angle = steering_angle  # in radians
-        msg.speed = lookahead_velocity.twist.linear.x # in meters per second
-        msg.steering_angle_velocity=lookahead_velocity.twist.angular.z
-        msg.acceleration = 0.0               # acceleration (can be zero or calculated dynamically)
-        msg.jerk = 0.0                       # jerk (can be zero or calculated dynamically)
-        self.publisher_cmd_ackermann.publish(msg)
+        else:
+            pass
+        msg_ack = AckermannDrive()
+        msg_ack.steering_angle = steering_angle  # in radians
+        msg_ack.speed = msg.velocities.twist.linear.x  # lookahead_velocity.twist.linear.x
+        msg_ack.steering_angle_velocity= msg.velocities.twist.angular.z # lookahead_velocity.twist.angular.z
+        msg_ack.acceleration = 0.0               # acceleration (can be zero or calculated dynamically)
+        msg_ack.jerk = 0.0                       # jerk (can be zero or calculated dynamically)
+        self.publisher_cmd_ackermann.publish(msg_ack)
 
     def find_lookahead_point(self,poses,velocities):
         for i in range(len(poses)):

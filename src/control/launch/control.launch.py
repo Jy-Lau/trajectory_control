@@ -7,8 +7,8 @@ from launch.substitutions import LaunchConfiguration
 def generate_launch_description():
     task_arg = DeclareLaunchArgument(
         'controller_mode',  
-        default_value='1',
-        description='Controller mode for the control module (1 for Pure Pursuit, 2 for Stanley)'
+        default_value='0',
+        description='Controller mode for the control module (0 for without controller, 1 for Pure Pursuit, 2 for Stanley)'
     )
     return LaunchDescription([
         task_arg,
