@@ -30,7 +30,7 @@ class Control(Node):
         self.max_steer = math.radians(controller_params['max_steer'])
         self.subscription_odom = self.create_subscription(Odometry, '/odom', self.callbackOdom, 10)
         self.subscription_path = self.create_subscription(TrajectoryPoint, '/trajectory_point', self.callbackPath, 10)
-        self.publisher_cmd_ackermann = self.create_publisher(AckermannDrive,'/cmd_ackermann',1)
+        self.publisher_cmd_ackermann = self.create_publisher(AckermannDrive,'/ackermann_drive',1)
         self.add_on_set_parameters_callback(self.parameter_update_callback)
 
         self.cur_position = None
