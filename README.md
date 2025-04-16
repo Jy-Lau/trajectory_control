@@ -21,11 +21,11 @@ graph LR
     odom["/odom"]
     trajectory_point["/trajectory_point"]
     control["control"]:::ellipseClass
-    cmd_ackermann["/cmd_ackermann"]
+    ackermann_drive["/ackermann_drive"]
     
     odom --> control
     trajectory_point --> control
-    control --> cmd_ackermann
+    control --> ackermann_drive
     classDef ellipseClass fill:#00008B,stroke:#333,stroke-width:2px,rx:50,ry:25;
 ```
 
@@ -36,7 +36,7 @@ graph LR
 |------------------------|---------------------------|---------------------------|-------------------------------------------------------|
 | `/odom` | `Input`|`nav_msgs/msg/Odometry`| Current position, orientation, linear velocity and angular velocity of the ego vehicle.     |
 | `/trajectory_point` | `Input`|`custom_msg/msg/TrajectoryPoint`| Array of desired poses, orientation, linear and angular velocity to be achieved by the ego vehicle.     |
-| `/cmd_ackermann`      | `Output`|`ackermann_msgs/msg/AckermannDrive`    | Desired steering_angle, steering_angle_velocity, speed, acceleration and jerk to the actuator.|
+| `/ackermann_drive`      | `Output`|`ackermann_msgs/msg/AckermannDrive`    | Desired steering_angle and speed to the actuator.|
 
 
 #### Parameters (Runtime-Adjustable)
