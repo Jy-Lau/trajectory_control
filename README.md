@@ -56,7 +56,7 @@ graph LR
 3. Clone dependencies:
 ```bash
  cd control
- vcs import --recursive src/ < dependencies.repos
+ vcs import --recursive < dependencies.repos
 ```
 4. Build the package:
 ```bash
