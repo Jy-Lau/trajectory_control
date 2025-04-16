@@ -48,8 +48,8 @@ class Control(Node):
         self.get_logger().info(f'Ego-vehicle - Orientation: (x: {self.cur_orientation.x}, y: {self.cur_orientation.y}, z: {self.cur_orientation.z}, w: {self.cur_orientation.w})')
     
     def callbackPath(self, msg):
-        if self.cur_position is None:
-            return None
+        # if self.cur_position is None:
+        #     return None
         self.get_logger().info(f'Received TrajectoryPoint message with {len(msg.poses)} of poses and {len(msg.velocities)} of velocities')
         steering_angle=0.0
         if self.mode == 1: #Run pure pursuit algorithm
