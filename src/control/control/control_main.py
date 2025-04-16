@@ -61,10 +61,7 @@ class Control(Node):
             pass
         msg_ack = AckermannDrive()
         msg_ack.steering_angle = steering_angle  # in radians
-        msg_ack.speed = msg.velocities.twist.linear.x  # lookahead_velocity.twist.linear.x
-        msg_ack.steering_angle_velocity= msg.velocities.twist.angular.z # lookahead_velocity.twist.angular.z
-        msg_ack.acceleration = 0.0               # acceleration (can be zero or calculated dynamically)
-        msg_ack.jerk = 0.0                       # jerk (can be zero or calculated dynamically)
+        msg_ack.speed = msg.velocities[0].twist.linear.x  # lookahead_velocity.twist.linear.x
         self.publisher_cmd_ackermann.publish(msg_ack)
 
     def find_lookahead_point(self,poses,velocities):
