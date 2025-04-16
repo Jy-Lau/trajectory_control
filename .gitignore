@@ -2,6 +2,7 @@
 install/
 log/
 build/
+.vscode/
 
 # Ignore generated docs
 *.dox
@@ -30,6 +31,5 @@ COLCON_IGNORE
 AMENT_IGNORE
 
 # Ackermann msgs and custom msgs
-src/ackermann_msgs/
-src/custom_msg/
-
+ackermann_msgs/
+custom_msg/
