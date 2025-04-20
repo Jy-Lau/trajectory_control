@@ -69,7 +69,7 @@ graph LR
 
 ## Usage
 ### Launching the Nodes
-To launch all of the nodes in control package, run the following command:
+Launch all of the nodes in control package, run the following command:
 
 ```bash
 ros2 launch control control.launch.py
@@ -77,15 +77,27 @@ ros2 launch control control.launch.py
 
 ## Testing
 ### Unit Tests
-To run the unit tests for this package, use the following command:
-
+1. Setup pytest tool and pytest coverage tool:
+```bash
+pip3 install pytest pytest-cov
+```
+2. Run the unit tests for this package, use the following command:
 ```bash
 python3 -m pytest control/test/test_control.py
 ```
-Generate coverage report, or refer to already generated[HTML Coverage Report](control/test/htmlcov/index.html):
+3. Generate coverage report: 
 ```bash
 python3 -m pytest --cov=control.control_main --cov-report=term --cov-report=html:control/test/htmlcov --cov-report=term-missing control/test/test_control.py
 ```
+4. Refer to the already generated [HTML Coverage Report](control/test/htmlcov/):
+⚠️ **Important:** Gitea cannot render standalone HTML reports directly in-browser. To view the full report:
+   - Navigate to the [HTML Coverage Report](control/test/htmlcov/) folder.
+   - Download the **entire folder**.
+   - You can do this by cloning the repository:
+     ```bash
+     git clone https://git.hs-coburg.de/TEAM_BLAZE/control.git
+     ```
+   - On your local machine, open [index.html](control/test/htmlcov/index.html) in a browser.
 
 ## License
 
