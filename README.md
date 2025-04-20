@@ -5,7 +5,7 @@ ROS2 control package for Team Blaze.
 [Jia Yong Lau](https://git.hs-coburg.de/jia0198s)
 
 ## Overview
-This package receives the input of current position, orientation, linear velocity and angular velocity of ego-vehicle from [localization](https://git.hs-coburg.de/TEAM_BLAZE/localization), waypoints of desired position, orientation, linear velocity and angular velocity from [local planning](https://git.hs-coburg.de/TEAM_BLAZE/local_planning) and output them as [ackermann_msgs](https://github.com/ros-drivers/ackermann_msgs/tree/ros2) to the [Ackermann steering system](https://en.wikipedia.org/wiki/Ackermann_steering_geometry). [Pure Pursuit Controller](https://www.mathworks.com/help/nav/ug/pure-pursuit-controller.html) is deployed to ensure the current ego-vehicle position, orientation and velocity is always following the desired position, orientation and velocity.
+This package receives the input of current position, orientation, linear velocity and angular velocity of ego-vehicle from [localization](https://git.hs-coburg.de/TEAM_BLAZE/localization), waypoints of desired position, orientation, linear velocity and angular velocity from [local planning](https://git.hs-coburg.de/TEAM_BLAZE/local_planning) and publish the desired linear velocity and steering angle as [/ackermann_drive](https://github.com/ros-drivers/ackermann_msgs/tree/ros2) topic to the [ros2arduino](https://git.hs-coburg.de/Autonomous_Driving/ros2arduino) node. [ros2arduino](https://git.hs-coburg.de/Autonomous_Driving/ros2arduino) will convert the the message and transfer to Arduino-based motor controller via serial interface. [Pure Pursuit Controller](https://www.mathworks.com/help/nav/ug/pure-pursuit-controller.html) is implemented in the package to ensure the current ego-vehicle position, orientation and velocity is always following the desired position, orientation and velocity.
 
 ## Table of Contents
 - [Architecture Diagram](#architecture-diagram)
@@ -80,7 +80,7 @@ ros2 launch control control.launch.py
 To run the unit tests for this package, use the following command:
 
 ```bash
-colcon test --packages-select control
+python3 -m pytest control/test/test_control.py
 ```
 
 ## License
