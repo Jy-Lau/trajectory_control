@@ -12,6 +12,7 @@ import numpy as np
 from ament_index_python.packages import get_package_share_directory
 import yaml
 import os
+import sys
 
 class Control(Node):
 
@@ -23,11 +24,13 @@ class Control(Node):
             with open(yaml_file, 'r') as f:
                 controller_params = yaml.safe_load(f)
         except FileNotFoundError:
-            print(f"Error: File not found at {yaml_file}")
+            self.get_logger().error(f"Error: File not found at {yaml_file}")
+            rclpy.shutdown()
+            sys.exit(1)
         
-        self.declare_parameter('controller_mode', 0)
-        self.mode = math.radians(self.get_parameter('controller_mode').get_parameter_value().integer_value)
-        self.max_steer = math.radians(controller_params['max_steer'])
+        self.declare_parameter('controller_mode', 1)
+        self.mode = self.get_parameter('controller_mode').get_parameter_value().integer_value
+        self.max_steer = controller_params['max_steer']
         self.subscription_odom = self.create_subscription(Odometry, '/odom', self.callbackOdom, 10)
         self.subscription_path = self.create_subscription(TrajectoryPoint, '/trajectory_point', self.callbackPath, 10)
         self.publisher_cmd_ackermann = self.create_publisher(AckermannDrive,'/ackermann_drive',1)
@@ -37,9 +40,8 @@ class Control(Node):
 
         # Controller parameters
         self.max_speed = controller_params['max_velocity']
-        if self.mode ==1:
-            self.lookahead_distance = controller_params['pure_pursuit']['lookahead_distance']
-            self.wheelbase=controller_params['pure_pursuit']['wheelbase']
+        self.lookahead_distance = controller_params['pure_pursuit']['lookahead_distance']
+        self.wheelbase=controller_params['pure_pursuit']['wheelbase']
 
     def callbackOdom(self, msg):
         self.cur_position = msg.pose.pose.position
@@ -48,10 +50,9 @@ class Control(Node):
         self.get_logger().info(f'Ego-vehicle - Orientation: (x: {self.cur_orientation.x}, y: {self.cur_orientation.y}, z: {self.cur_orientation.z}, w: {self.cur_orientation.w})')
     
     def callbackPath(self, msg):
-        # if self.cur_position is None:
-        #     return None
         self.get_logger().info(f'Received TrajectoryPoint message with {len(msg.poses)} of poses and {len(msg.velocities)} of velocities')
         steering_angle=0.0
+        lookahead_velocity=msg.velocities[0].twist.linear.x
         if self.mode == 1: #Run pure pursuit algorithm
             lookahead_pose,lookahead_velocity = self.find_lookahead_point(msg.poses,msg.velocities)
             steering_angle = self.calculate_steering_angle(lookahead_pose)
@@ -60,8 +61,8 @@ class Control(Node):
         else:
             pass
         msg_ack = AckermannDrive()
-        msg_ack.steering_angle = steering_angle  # in radians
-        msg_ack.speed = msg.velocities[0].twist.linear.x  # lookahead_velocity.twist.linear.x
+        msg_ack.steering_angle = steering_angle
+        msg_ack.speed = lookahead_velocity.twist.linear.x
         self.publisher_cmd_ackermann.publish(msg_ack)
 
     def find_lookahead_point(self,poses,velocities):

@@ -5,7 +5,7 @@ ROS2 control package for Team Blaze.
 [Jia Yong Lau](https://git.hs-coburg.de/jia0198s)
 
 ## Overview
-This package receives the input of current position, orientation, linear velocity and angular velocity of ego-vehicle from [localization](https://git.hs-coburg.de/TEAM_BLAZE/localization), desired position, orientation, linear velocity and angular velocity from [local planning](https://git.hs-coburg.de/TEAM_BLAZE/local_planning) and output them as [ackermann_msgs](https://github.com/ros-drivers/ackermann_msgs/tree/ros2) to the [Ackermann steering system](https://en.wikipedia.org/wiki/Ackermann_steering_geometry). Algorithm such as [Pure Pursuit Controller](https://www.mathworks.com/help/nav/ug/pure-pursuit-controller.html) will be developed in the future to ensure the current ego-vehicle position, orientation and velocity is always following the desired position, orientation and velocity.
+This package receives the input of current position, orientation, linear velocity and angular velocity of ego-vehicle from [localization](https://git.hs-coburg.de/TEAM_BLAZE/localization), waypoints of desired position, orientation, linear velocity and angular velocity from [local planning](https://git.hs-coburg.de/TEAM_BLAZE/local_planning) and output them as [ackermann_msgs](https://github.com/ros-drivers/ackermann_msgs/tree/ros2) to the [Ackermann steering system](https://en.wikipedia.org/wiki/Ackermann_steering_geometry). [Pure Pursuit Controller](https://www.mathworks.com/help/nav/ug/pure-pursuit-controller.html) is deployed to ensure the current ego-vehicle position, orientation and velocity is always following the desired position, orientation and velocity.
 
 ## Table of Contents
 - [Architecture Diagram](#architecture-diagram)
@@ -42,7 +42,7 @@ graph LR
 #### Parameters (Runtime-Adjustable)
 | **Parameter Name**     | **Type**        | **Default Value**  | **Description**                                      |
 |------------------------|-----------------|--------------------|------------------------------------------------------|
-| `controller_mode` | `uint8`           | `1`               | Path tracking algorithm for controller (1 for Pure Pursuit, 2 for Stanley).|
+| `controller_mode` | `uint8`           | `1`               | Path tracking algorithm for controller (0 for without controller, 1 for Pure Pursuit, 2 for Stanley).|
 
 ## Installation
 1. Clone the repository:
