@@ -82,6 +82,10 @@ To run the unit tests for this package, use the following command:
 ```bash
 python3 -m pytest control/test/test_control.py
 ```
+Generate coverage report:
+```bash
+python3 -m pytest --cov=control.control_main --cov-report=term --cov-report=html --cov-report=term-missing control/test/test_control.py
+```
 
 ## License
 

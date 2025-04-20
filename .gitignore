@@ -33,3 +33,7 @@ AMENT_IGNORE
 # Ackermann msgs and custom msgs
 ackermann_msgs/
 custom_msg/
+
+# pytest coverage report
+htmlcov/
+.coverage

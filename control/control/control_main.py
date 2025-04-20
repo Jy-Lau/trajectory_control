@@ -56,10 +56,7 @@ class Control(Node):
         if self.mode == 1: #Run pure pursuit algorithm
             lookahead_pose,lookahead_velocity = self.find_lookahead_point(msg.poses,msg.velocities)
             steering_angle = self.calculate_steering_angle(lookahead_pose)
-        elif self.mode == 2: #Run stanley algorithm
-            pass
-        else:
-            pass
+        self.get_logger().info(f'Steering angle: {steering_angle}')
         msg_ack = AckermannDrive()
         msg_ack.steering_angle = steering_angle
         msg_ack.speed = lookahead_velocity.twist.linear.x
@@ -72,14 +69,9 @@ class Control(Node):
 
             if distance >= self.lookahead_distance:
                 return poses[i],velocities[i]
-
         return poses[-1],velocities[-1]  # No valid lookahead point found
 
     def calculate_steering_angle(self, lookahead_point):
-        """
-        Calculate the steering angle required to drive the vehicle towards the lookahead point
-        based on the current position and orientation.
-        """
         dx = lookahead_point.pose.position.x - self.cur_position.x
         dy = lookahead_point.pose.position.y - self.cur_position.y
         _, _, yaw = euler_from_quaternion([self.cur_orientation.x, self.cur_orientation.y, self.cur_orientation.z, self.cur_orientation.w])  # Extract roll, pitch, yaw
@@ -88,7 +80,7 @@ class Control(Node):
 
         # Formula: steering_angle = atan(2 * L * sin(alpha) / lookahead_distance)
         steering_angle = math.atan2(2 * self.wheelbase * math.sin(alpha), self.lookahead_distance)
-        return np.clip(steering_angle, -self.max_steer, self.max_steer)  # Limit steering range
+        return np.clip(math.degrees(steering_angle), -self.max_steer, self.max_steer)  # Limit steering range
 
     def parameter_update_callback(self, params):
         for param in params:
