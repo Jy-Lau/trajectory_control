@@ -65,8 +65,8 @@ def test_callbackOdom(control_node):
     control_node.callbackOdom(mock_odom)
 
     # Check if the position is logged
-    mock_logger.info.assert_any_call('Ego-vehicle - Position: (x: 1.0, y: 2.0, z: 0.0)')
-    mock_logger.info.assert_any_call('Ego-vehicle - Orientation: (x: 0.0, y: 0.0, z: 0.0, w: 1.0)')
+    mock_logger.debug.assert_any_call('Ego-vehicle - Position: (x: 1.0, y: 2.0, z: 0.0)')
+    mock_logger.debug.assert_any_call('Ego-vehicle - Orientation: (x: 0.0, y: 0.0, z: 0.0, w: 1.0)')
 
 
 def test_callbackPath(control_node):
@@ -151,7 +151,7 @@ def test_calculate_steering_angle(control_node):
 
     # Test the calculate_steering_angle method
     steering_angle = control_node.calculate_steering_angle(mock_lookahead)
-    assert steering_angle == pytest.approx(17.8, abs=1e-1)
+    assert steering_angle == pytest.approx(-17.8, abs=1e-1)
 
 if __name__ == '__main__':
     pytest.main()
