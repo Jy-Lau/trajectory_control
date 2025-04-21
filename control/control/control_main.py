@@ -65,7 +65,7 @@ class Control(Node):
         marker.action = Marker.ADD
 
         # Starting point (e.g., front of vehicle)
-        marker.pose.position = Point(lookahead_point.pose.position.x, lookahead_point.pose.position.y, z=0.0)
+        marker.pose.position = Point(lookahead_point.pose.position.x, lookahead_point.pose.position.y, 0.0)
         marker.pose.orientation = Quaternion(x=quat[0], y=quat[1], z=quat[2], w=quat[3])
 
         # Arrow dimensions
@@ -90,7 +90,7 @@ class Control(Node):
         marker.id = 0
         marker.type = Marker.SPHERE
         marker.action = Marker.ADD
-        marker.pose.position = Point(lookahead_point.pose.position.x, lookahead_point.pose.position.y, z=0.0)
+        marker.pose.position = Point(lookahead_point.pose.position.x, lookahead_point.pose.position.y, 0.0)
         marker.pose.orientation.w = 1.0
 
         marker.scale.x = 0.3
@@ -108,13 +108,15 @@ class Control(Node):
     def callbackPath(self, msg):
         steering_angle=0.0
         lookahead_velocity=msg.velocities[0].twist.linear.x
+        lookahead_pose = None
         if self.mode == 1: #Run pure pursuit algorithm
             lookahead_pose,lookahead_velocity = self.find_lookahead_point(msg.poses,msg.velocities)
             steering_angle = self.calculate_steering_angle(lookahead_pose)
         self.get_logger().info(f'Lookahead pose: x-{lookahead_pose.pose.position.x}, y-{lookahead_pose.pose.position.y}')
         self.get_logger().info(f'Steering angle: {steering_angle}')
-        self.pubLookAhead(lookahead_pose)
-        self.pubSteeringAngle(lookahead_pose, steering_angle)
+        if lookahead_pose is not None:
+            self.pubLookAhead(lookahead_pose)
+            self.pubSteeringAngle(lookahead_pose, steering_angle)
         msg_ack = AckermannDrive()
         msg_ack.steering_angle = steering_angle
         msg_ack.speed = lookahead_velocity.twist.linear.x
