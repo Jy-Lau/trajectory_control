@@ -4,7 +4,7 @@ from unittest.mock import MagicMock
 from nav_msgs.msg import Odometry
 from custom_msg.msg import TrajectoryPoint
 from ackermann_msgs.msg import AckermannDrive
-from control.control_main import Control  # Adjust the import path according to your package name
+from control.control_main import Control
 from geometry_msgs.msg import PoseStamped, Point, TwistStamped, Twist
 from builtin_interfaces.msg import Time
 from std_msgs.msg import Header
@@ -20,14 +20,14 @@ def control_node():
     rclpy.shutdown()
 
 
-def test_initialization(control_node):
+def test_initialization(control_node): #Optional test case not mentioned in the template
     # Test if the Control node initializes with the correct parameters
     assert control_node.mode == 1  # Default value should be 1 (Pure Pursuit mode)
     assert control_node.max_steer == 30.0
     assert control_node.lookahead_distance == 0.5
     assert control_node.wheelbase == 0.5
 
-def test_parameter_update_callback(control_node):
+def test_parameter_update_callback(control_node): #Optional test case not mentioned in the template
     # Create a mock parameter with an integer value
     param = MagicMock()
     param.name = 'controller_mode'
@@ -46,7 +46,7 @@ def test_parameter_update_callback(control_node):
     assert isinstance(result, SetParametersResult)
     assert result.successful is True
 
-def test_callbackOdom(control_node):
+def test_callbackOdom(control_node): #ID: TC_C001
     # Create a mock Odometry message
     mock_odom = Odometry()
     mock_odom.pose.pose.position.x = 1.0
@@ -68,8 +68,50 @@ def test_callbackOdom(control_node):
     mock_logger.debug.assert_any_call('Ego-vehicle - Position: (x: 1.0, y: 2.0, z: 0.0)')
     mock_logger.debug.assert_any_call('Ego-vehicle - Orientation: (x: 0.0, y: 0.0, z: 0.0, w: 1.0)')
 
+def test_find_lookahead_point(control_node): #ID: TC_C002
+    # Create mock data for poses and velocities
+    mock_poses = [MagicMock()]
+    mock_poses[0].pose.position.x = 1.0
+    mock_poses[0].pose.position.y = 1.0
 
-def test_callbackPath(control_node):
+    mock_velocities = [MagicMock()]
+    mock_velocities[0].twist.linear.x = 1.0
+
+    # Set the current position for the control node
+    control_node.cur_position = MagicMock()
+    control_node.cur_position.x = 0.0
+    control_node.cur_position.y = 0.0
+
+    # Test the find_lookahead_point method
+    lookahead_pose, lookahead_velocity = control_node.find_lookahead_point(mock_poses, mock_velocities)
+
+    assert lookahead_pose == mock_poses[0]  # It should return the first pose
+    assert lookahead_velocity == mock_velocities[0]  # It should return the first velocity
+
+def test_calculate_steering_angle(control_node): #ID: TC_C003
+    # Create a mock lookahead point
+    mock_lookahead = MagicMock()
+    mock_lookahead.pose.position.x = 1.49
+    mock_lookahead.pose.position.y = 1.08
+
+    # Set the current position and orientation for the control node
+    control_node.wheelbase = 0.5
+    control_node.lookahead_distance = 0.5
+    control_node.max_steer = 30.0
+    control_node.cur_position = MagicMock()
+    control_node.cur_position.x = 1.0
+    control_node.cur_position.y = 1.0
+    control_node.cur_orientation = MagicMock()
+    control_node.cur_orientation.x = 0.0
+    control_node.cur_orientation.y = 0.0
+    control_node.cur_orientation.z = 0.0
+    control_node.cur_orientation.w = 1.0  # Assuming a simple quaternion (no rotation)
+
+    # Test the calculate_steering_angle method
+    steering_angle = control_node.calculate_steering_angle(mock_lookahead)
+    assert steering_angle == pytest.approx(-17.8, abs=1e-1)
+
+def test_callbackPath(control_node): #ID: TC_C004
     # Create a mock TrajectoryPoint message
     mock_trajectory = TrajectoryPoint()
     pose_stamped = PoseStamped()
@@ -94,7 +136,7 @@ def test_callbackPath(control_node):
     control_node.cur_orientation.x = 0.0
     control_node.cur_orientation.y = 0.0
     control_node.cur_orientation.z = 0.0
-    control_node.cur_orientation.w = 1.0  # Assuming a simple quaternion (no rotation)
+    control_node.cur_orientation.w = 1.0
     # Spy on publisher to check if messages are published
     mock_publisher = MagicMock()
     control_node.publisher_cmd_ackermann = mock_publisher
@@ -109,49 +151,10 @@ def test_callbackPath(control_node):
     assert ack_msg.speed == 1.0  # Ensure speed is set correctly
 
 
-def test_find_lookahead_point(control_node):
-    # Create mock data for poses and velocities
-    mock_poses = [MagicMock()]
-    mock_poses[0].pose.position.x = 1.0
-    mock_poses[0].pose.position.y = 1.0
-
-    mock_velocities = [MagicMock()]
-    mock_velocities[0].twist.linear.x = 1.0
-
-    # Set the current position for the control node
-    control_node.cur_position = MagicMock()
-    control_node.cur_position.x = 0.0
-    control_node.cur_position.y = 0.0
-
-    # Test the find_lookahead_point method
-    lookahead_pose, lookahead_velocity = control_node.find_lookahead_point(mock_poses, mock_velocities)
-
-    assert lookahead_pose == mock_poses[0]  # It should return the first pose
-    assert lookahead_velocity == mock_velocities[0]  # It should return the first velocity
 
 
-def test_calculate_steering_angle(control_node):
-    # Create a mock lookahead point
-    mock_lookahead = MagicMock()
-    mock_lookahead.pose.position.x = 1.49
-    mock_lookahead.pose.position.y = 1.08
 
-    # Set the current position and orientation for the control node
-    control_node.wheelbase = 0.5
-    control_node.lookahead_distance = 0.5
-    control_node.max_steer = 30.0
-    control_node.cur_position = MagicMock()
-    control_node.cur_position.x = 1.0
-    control_node.cur_position.y = 1.0
-    control_node.cur_orientation = MagicMock()
-    control_node.cur_orientation.x = 0.0
-    control_node.cur_orientation.y = 0.0
-    control_node.cur_orientation.z = 0.0
-    control_node.cur_orientation.w = 1.0  # Assuming a simple quaternion (no rotation)
 
-    # Test the calculate_steering_angle method
-    steering_angle = control_node.calculate_steering_angle(mock_lookahead)
-    assert steering_angle == pytest.approx(-17.8, abs=1e-1)
 
 if __name__ == '__main__':
     pytest.main()
