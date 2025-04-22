@@ -10,7 +10,7 @@ This package receives the input of current position, orientation, linear velocit
 ## Table of Contents
 - [Architecture Diagram](#architecture-diagram)
 - [Nodes](#nodes)
-- [User story](#user-story-2.3)
+- [User story](#user-story)
 - [Installation](#installation)
 - [Usage](#usage)
 - [Testing](#testing)
