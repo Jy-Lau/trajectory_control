@@ -10,6 +10,7 @@ This package receives the input of current position, orientation, linear velocit
 ## Table of Contents
 - [Architecture Diagram](#architecture-diagram)
 - [Nodes](#nodes)
+- [User story](#user-story-2.3)
 - [Installation](#installation)
 - [Usage](#usage)
 - [Testing](#testing)
@@ -29,6 +30,12 @@ graph LR
     classDef ellipseClass fill:#00008B,stroke:#333,stroke-width:2px,rx:50,ry:25;
 ```
 
+## User story
+2.3 As a control component, I want to receive the waypoints of desired position and linear velocity from path planning component, so that I can control the ego-vehicle to reach the desired position.
+### Acceptance criterias
+2.3.1 The control component shall subscribe to /trajectory_point from path planning component to receive the waypoints of desired position and linear velocity.
+
+2.3.2 The control module shall publish /ackermann_drive to ros2arduino node to control the vehicle's movement.
 ## Nodes
 ### Node: `control`
 #### Topics
