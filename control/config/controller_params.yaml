@@ -1,4 +1,4 @@
-max_velocity: 2.5
+max_velocity: 1.5
 max_steer: 30.0
 
 pure_pursuit:
@@ -6,5 +6,4 @@ pure_pursuit:
   wheelbase: 0.5  # Distance between front and rear axle
 
 stanley:
-  k_gain: 0.5
-  softening_const: 0.01
+  k_gain: 1.0
