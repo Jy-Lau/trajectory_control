@@ -13,6 +13,7 @@ from ament_index_python.packages import get_package_share_directory
 import yaml
 import os
 import sys
+from std_srvs.srv import SetBool
 
 class Control(Node):
 
@@ -44,6 +45,10 @@ class Control(Node):
         self.wheelbase=controller_params['pure_pursuit']['wheelbase']
         self.k_gain=controller_params['stanley']['k_gain']
 
+        self.srv = self.create_service(SetBool, '/emergency_stop', self.emergency_stop_request)
+        self.emergency_stop = False
+        self.get_logger().info('emergency_stop service is ready.')
+
     def callbackOdom(self, msg):
         self.cur_position = msg.pose.pose.position
         self.cur_orientation = msg.pose.pose.orientation
@@ -61,7 +66,7 @@ class Control(Node):
         self.get_logger().info(f'Steering angle: {steering_angle}, Velocity: {velocity.twist.linear.x}')
         msg_ack = AckermannDrive()
         msg_ack.steering_angle = steering_angle
-        msg_ack.speed = velocity.twist.linear.x
+        msg_ack.speed = 0.0 if self.emergency_stop else velocity.twist.linear.x
         self.publisher_cmd_ackermann.publish(msg_ack)
         
     def pure_pursuit(self, poses, velocities):
@@ -121,6 +126,14 @@ class Control(Node):
                 self.mode = param.value
                 self.get_logger().info(f'Controller mode updated to: {self.mode}')
         return SetParametersResult(successful=True)
+
+    def emergency_stop_request(self, request, response):
+        self.emergency_stop = request.data
+        msg = "Emergency stop activated" if self.emergency_stop else "Emergency stop cleared"
+        response.message = msg
+        response.success = True
+        self.get_logger().info(msg)
+        return response
 
 def main(args=None):
     rclpy.init(args=args)
