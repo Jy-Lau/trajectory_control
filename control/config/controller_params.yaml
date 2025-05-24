@@ -1,4 +1,4 @@
-max_velocity: 1.5
+velocity: 1
 max_steer: 30.0
 
 pure_pursuit:
