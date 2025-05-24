@@ -88,6 +88,7 @@ class Control(Node):
             return
         if self.current_index >= len(self.last_waypoints):
             self.publisher_dest_reached.publish(self.is_final_dest) # reply to decision core whether it is final dest
+            self.last_waypoints = None
             return
         wp_x, wp_y = self.last_waypoints[self.current_index]
         dx = wp_x - (self.cur_position.x + 0.5 *math.cos(self.yaw)) #Heading of the front axle
