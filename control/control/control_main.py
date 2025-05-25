@@ -151,11 +151,14 @@ class Control(Node):
         self.__pub_ackermann(steering_angle)
 
     def __pub_ackermann(self, steering_angle):
-        self.get_logger().info(f'Steering angle: {steering_angle}, Velocity: {self.velocity_x}')
-        msg = AckermannDrive()
-        msg.steering_angle = np.clip(math.degrees(-steering_angle), -self.max_steer, self.max_steer)
-        msg.speed = 0.0 if self.emergency_stop else self.velocity_x
+        msg = AckermannDrive() 
+        steering_angle_deg = np.clip(math.degrees(-steering_angle), -self.max_steer, self.max_steer)
+        msg.steering_angle = steering_angle_deg
+        normalized_steering = abs(steering_angle_deg) / self.max_steer
+        speed = self.velocity_x - (self.velocity_x - 0.6) * normalized_steering #min speed is 0.6 ms^-1
+        msg.speed = 0.0 if self.emergency_stop else speed
         self.publisher_cmd_ackermann.publish(msg)
+        self.get_logger().info(f'Steering angle: {steering_angle}, Velocity: {speed}')
 
     def emergency_stop_request(self, request, response):
         self.emergency_stop = request.data
