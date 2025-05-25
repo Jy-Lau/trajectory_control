@@ -31,13 +31,14 @@ class Control(Node):
 
         # Ackermann drive parameters
         self.max_steer = controller_params['max_steer']
-        self.velocity_x = controller_params['velocity']
+        self.max_velocity = controller_params['max_velocity']
+        self.min_velocity = controller_params['min_velocity']
+        self.threshold = controller_params['threshold']
 
         # Controller parameters
-        self.declare_parameter('controller_mode', 2)
+        self.declare_parameter('controller_mode', 1)
         self.mode = self.get_parameter('controller_mode').get_parameter_value().integer_value
         if self.mode == 1: # Run pure pursuit control algorithm
-            self.lookahead_distance = controller_params['pure_pursuit']['lookahead_distance']
             self.wheelbase=controller_params['pure_pursuit']['wheelbase']
             self.create_timer(1.0 / 30.0, self.pure_pursuit)
         elif self.mode==2: # Run stanley control algorithm
@@ -52,7 +53,6 @@ class Control(Node):
         # Waypoint tracking parameters
         self.cur_position = None
         self.last_waypoints =None
-        self.threshold = 0.1 # Euclidean distance in metres to consider as waypoint reached
         self.current_index = 0 # Pointer on current waypoint
         self.is_final_dest = False
         self.create_timer(1.0 / 30.0, self.update_waypoint_index)
@@ -86,49 +86,42 @@ class Control(Node):
     def update_waypoint_index(self):
         if self.last_waypoints ==None or self.cur_position ==None:
             return
-        if self.current_index >= len(self.last_waypoints):
-            self.publisher_dest_reached.publish(self.is_final_dest) # reply to decision core whether it is final dest
-            self.last_waypoints = None
-            return
-        wp_x, wp_y = self.last_waypoints[self.current_index]
-        dx = wp_x - (self.cur_position.x + 0.5 *math.cos(self.yaw)) #Heading of the front axle
-        dy = wp_y - (self.cur_position.y + 0.5 *math.sin(self.yaw))
+        pose_x, pose_y = self.last_waypoints[self.current_index]
+        dx = pose_x - (self.cur_position.x + 0.5 *math.cos(self.yaw)) # Heading of the front axle
+        dy = pose_y - (self.cur_position.y + 0.5 *math.sin(self.yaw))
         dist = np.hypot(dx, dy)
         if dist < self.threshold:
             self.current_index += 1
             self.get_logger().info(f"Reached waypoint {self.current_index}: {dx}, {dy}")
+        if self.current_index >= len(self.last_waypoints):
+            msg = Bool()
+            msg.data = self.is_final_dest
+            self.publisher_dest_reached.publish(msg) # reply to decision core whether it is final dest
+            self.last_waypoints = None
+            return
 
     def pure_pursuit(self):
         if self.last_waypoints == None or self.cur_position == None:
             return
-        pose_x, pose_y =self.last_waypoints[-1]
-        for i in range(self.current_index, len(self.last_waypoints)):
-            position_x, position_y = self.last_waypoints[i]
-            dx = position_x - self.cur_position.x
-            dy = position_y - self.cur_position.y
-            distance = np.hypot(dx, dy)
-            if distance >= self.lookahead_distance:
-                pose_x, pose_y =self.last_waypoints[i]
-                self.current_index = i
-                break
-        self.get_logger().info(f'Lookahead pose: x:{pose_x}, y:{pose_y}')
+        pose_x, pose_y =self.last_waypoints[self.current_index]
         dx = pose_x - self.cur_position.x
         dy = pose_y - self.cur_position.y
+        dist = np.hypot(dx, dy)
         theta_lookahead = math.atan2(dy, dx)
         alpha = theta_lookahead - self.yaw #angle difference between lookahead point and current vehicle's yaw angle
         alpha = math.atan2(math.sin(alpha), math.cos(alpha)) #normalize
-        steering_angle = math.atan2(2 * self.wheelbase * math.sin(alpha), self.lookahead_distance)
+        steering_angle = math.atan2(2 * self.wheelbase * math.sin(alpha), dist)
+        self.get_logger().info(f'Pose x:{pose_x}, y:{pose_y} at waypoint index {self.current_index}')
         self.__pub_ackermann(steering_angle)
 
     def stanley_control(self):
         if self.last_waypoints == None or self.cur_position == None:
             return
-        # Find closest path point, stanley assume localization at front axle
-        dx = [wp_x - (self.cur_position.x + 0.5 *math.cos(self.yaw)) for (wp_x, _) in self.last_waypoints[self.current_index:]]
-        dy = [wp_y - (self.cur_position.y + 0.5 *math.sin(self.yaw)) for (_, wp_y) in self.last_waypoints[self.current_index:]]
-        dists = np.hypot(dx, dy) # Cross-track distance to path
-        closest_idx = np.argmin(dists)
-        cross_track_error = dists[closest_idx] # Cross-track error
+        pose_x, pose_y = self.last_waypoints[self.current_index]
+        dx = pose_x - (self.cur_position.x + 0.5 *math.cos(self.yaw)) # Heading of the front axle
+        dy = pose_y - (self.cur_position.y + 0.5 *math.sin(self.yaw))
+        cross_track_error = np.hypot(dx, dy) # Cross-track error
+
         # Heading error
         if self.current_index < len(self.last_waypoints) - 1:
             x0, y0 = self.last_waypoints[self.current_index]
@@ -139,15 +132,15 @@ class Control(Node):
         heading_error = math.atan2(math.sin(alpha), math.cos(alpha)) #normalize
         # Current velocity magnitude
         speed = np.hypot(self.cur_linear_velocities.x, self.cur_linear_velocities.y)
-        if speed < 0.1:  # Prevent division by near-zero at standstill
+        if speed <= 0.1:  # Prevent division by near-zero at standstill
             speed = 0.1
         # Stanley control law
         cross_track_steering = np.arctan2(self.k_gain * cross_track_error, speed)
         steering_angle = heading_error + cross_track_steering
         steering_angle = math.atan2(math.sin(steering_angle), math.cos(steering_angle))
 
-        closest_x, closest_y = self.last_waypoints[self.current_index+closest_idx]
-        self.get_logger().info(f'Closest pose: x:{closest_x}, y:{closest_y} at waypoint index {self.current_index+closest_idx}')
+        closest_x, closest_y = self.last_waypoints[self.current_index]
+        self.get_logger().info(f'Pose x:{closest_x}, y:{closest_y} at waypoint index {self.current_index}')
         self.__pub_ackermann(steering_angle)
 
     def __pub_ackermann(self, steering_angle):
@@ -155,7 +148,7 @@ class Control(Node):
         steering_angle_deg = np.clip(math.degrees(-steering_angle), -self.max_steer, self.max_steer)
         msg.steering_angle = steering_angle_deg
         normalized_steering = abs(steering_angle_deg) / self.max_steer
-        speed = self.velocity_x - (self.velocity_x - 0.6) * normalized_steering #min speed is 0.6 ms^-1
+        speed = self.max_velocity - (self.max_velocity - self.min_velocity) * normalized_steering
         msg.speed = 0.0 if self.emergency_stop else speed
         self.publisher_cmd_ackermann.publish(msg)
         self.get_logger().info(f'Steering angle: {steering_angle}, Velocity: {speed}')
