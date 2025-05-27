@@ -38,13 +38,13 @@ class Control(Node):
         # Controller parameters
         self.declare_parameter('controller_mode', 1)
         self.mode = self.get_parameter('controller_mode').get_parameter_value().integer_value
+        self.wheelbase=controller_params['wheelbase']
         if self.mode == 1: # Run pure pursuit control algorithm
             self.get_logger().info('Pure pursuit initialized!')
-            self.wheelbase=controller_params['pure_pursuit']['wheelbase']
             self.create_timer(1.0 / 30.0, self.pure_pursuit)
         elif self.mode==2: # Run stanley control algorithm
             self.get_logger().info('Stanley initialized!')
-            self.k_gain=controller_params['stanley']['k_gain']
+            self.k_gain=controller_params['k_gain']
             self.path_yaw = None
             self.create_timer(1.0 / 30.0, self.stanley_control)
         else:
@@ -120,27 +120,30 @@ class Control(Node):
         if self.last_waypoints == None or self.cur_position == None:
             return
         pose_x, pose_y = self.last_waypoints[self.current_index]
-        dx = pose_x - (self.cur_position.x + 0.5 *math.cos(self.yaw)) # Heading of the front axle
-        dy = pose_y - (self.cur_position.y + 0.5 *math.sin(self.yaw))
 
-        # Heading vector of the vehicle
-        heading_x = math.cos(self.yaw)
-        heading_y = math.sin(self.yaw)
-        cross = dx * heading_y - dy * heading_x # Cross product to get sign of cross-track error
-        cross_track_error = np.sign(cross) * np.hypot(dx, dy) # Signed Cross-track error
+        # Vector from the front axle of the vehicle to the waypoint
+        dx = pose_x - (self.cur_position.x + self.wheelbase *math.cos(self.yaw))
+        dy = pose_y - (self.cur_position.y + self.wheelbase *math.sin(self.yaw))
 
-        # Heading error
         if self.current_index < len(self.last_waypoints) - 1:
             x0, y0 = self.last_waypoints[self.current_index]
             x1, y1 = self.last_waypoints[self.current_index + 1]
             self.path_yaw = math.atan2(y1 - y0, x1 - x0)
 
+        # Heading error
         alpha= self.path_yaw - self.yaw
-        heading_error = math.atan2(math.sin(alpha), math.cos(alpha)) #normalize
+        heading_error = math.atan2(math.sin(alpha), math.cos(alpha))
+
+        #Cross track error
+        path_vec = np.array([math.cos(self.path_yaw), math.sin(self.path_yaw)])
+        pos_vec = np.array([dx, dy])
+        cross_track_error = np.cross(path_vec, pos_vec) # Positive cte means vehicle is on the left side of the path
+
         # Current velocity magnitude
         speed = np.hypot(self.cur_linear_velocities.x, self.cur_linear_velocities.y)
-        if speed <= 0.1:  # Prevent division by near-zero at standstill
-            speed = 0.1
+        if speed <= 0.2:  # Prevent division by near-zero at standstill
+            speed = 0.2
+
         # Stanley control law
         cross_track_steering = np.arctan2(self.k_gain * cross_track_error, speed)
         steering_angle = heading_error + cross_track_steering
@@ -151,8 +154,10 @@ class Control(Node):
         self.__pub_ackermann(steering_angle)
 
     def __pub_ackermann(self, steering_angle): #Negative: turn left; Positive: turn right
-        msg = AckermannDrive() 
-        steering_angle_deg = np.clip(math.degrees(-steering_angle), -self.max_steer, self.max_steer)
+        msg = AckermannDrive()
+        # Stanley and pure pursuit calculates vector from ego vehicle to the waypoint, hence it will gives positive steering angle if waypoint is at the left of the vehicle,
+        # but the controller takes negative steering angle as left turn, hence we need to reverse the sign
+        steering_angle_deg = np.clip(math.degrees(-steering_angle), -self.max_steer, self.max_steer) 
         msg.steering_angle = steering_angle_deg
         normalized_steering = abs(steering_angle_deg) / self.max_steer
         speed = self.max_velocity - (self.max_velocity - self.min_velocity) * normalized_steering
