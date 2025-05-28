@@ -36,7 +36,7 @@ class Control(Node):
         self.threshold = controller_params['threshold']
 
         # Controller parameters
-        self.declare_parameter('controller_mode', 1)
+        self.declare_parameter('controller_mode', 2)
         self.mode = self.get_parameter('controller_mode').get_parameter_value().integer_value
         self.wheelbase=controller_params['wheelbase']
         if self.mode == 1: # Run pure pursuit control algorithm

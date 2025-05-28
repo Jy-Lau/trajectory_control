@@ -1,6 +1,6 @@
-min_velocity: 0.4
-max_velocity: 0.8
+min_velocity: 0.5
+max_velocity: 1.0
 max_steer: 30.0
 threshold: 0.4 # Euclidean distance in metres to consider as waypoint reached
 wheelbase: 0.5 # Distance between front and rear axle
-k_gain: 0.9
+k_gain: 1
