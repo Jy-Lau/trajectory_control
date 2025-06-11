@@ -19,7 +19,7 @@ class Control(Node):
 
     def __init__(self):
         super().__init__('control')
-        package_path = get_package_share_directory('control')
+        package_path = get_package_share_directory('trajectory_control')
         yaml_file = os.path.join(package_path, 'config', 'controller_params.yaml')
         try:
             with open(yaml_file, 'r') as f:

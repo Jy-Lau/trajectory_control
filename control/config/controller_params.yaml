@@ -1,9 +1,0 @@
-max_velocity: 1.5
-max_steer: 30.0
-
-pure_pursuit:
-  lookahead_distance: 0.5  # Distance to look ahead for the target point
-  wheelbase: 0.5  # Distance between front and rear axle
-
-stanley:
-  k_gain: 1.0

@@ -2,7 +2,7 @@ from setuptools import find_packages, setup
 import os
 from glob import glob
 
-package_name = 'control'
+package_name = 'trajectory_control'
 
 setup(
     name=package_name,
@@ -24,7 +24,7 @@ setup(
     tests_require=['pytest'],
     entry_points={
         'console_scripts': [
-            'control = control.control_main:main',
+            'control = trajectory_control.trajectory_control:main',
         ],
     },
 )

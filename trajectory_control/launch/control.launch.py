@@ -13,7 +13,7 @@ def generate_launch_description():
     return LaunchDescription([
         task_arg,
         Node(
-            package='control',
+            package='trajectory_control',
             executable='control',
             name='control',
             output='screen',
