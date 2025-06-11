@@ -24,14 +24,14 @@ This package implements a control node that receives real-time data from the [lo
 graph LR
     odom["/odom"]
     path_stage["/path_stage"]
-    control["control"]:::ellipseClass
+    trajectory_control["trajectory_control"]:::ellipseClass
     ackermann_drive["/ackermann_drive"]
     dest_reached["/dest_reached"]
 
     odom --> trajectory_control
     path_stage --> trajectory_control
-    control --> ackermann_drive
-    control --> dest_reached
+    trajectory_control --> ackermann_drive
+    trajectory_control --> dest_reached
 
     classDef ellipseClass fill:#00008B,stroke:#333,stroke-width:2px,rx:50,ry:25;
 ```
