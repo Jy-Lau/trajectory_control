@@ -34,5 +34,3 @@ AMENT_IGNORE
 ackermann_msgs/
 custom_msg/
 
-# pytest coverage report
-.coverage
