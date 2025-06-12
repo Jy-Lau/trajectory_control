@@ -146,6 +146,7 @@ def test_publish_command_exception_handling(control_node):
 
 
 def test_predefined_stop_logic(control_node):
+    # If your node has a predefined stop logic, test it here
     if hasattr(control_node, 'predefined_stop'):
         control_node.predefined_stop = True
         control_node.publisher_cmd_ackermann.publish.reset_mock()
