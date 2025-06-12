@@ -88,7 +88,7 @@ graph LR
 ## Installation
 1. Clone the repository:
 ```bash
- git clone https://git.hs-coburg.de/TEAM_BLAZE/control.git
+ git clone https://git.hs-coburg.de/TEAM_BLAZE/trajectory_control.git
 ```
 2. Install vcs tool:
 ```bash
@@ -136,7 +136,7 @@ python3 -m pytest --cov=trajectory_control.trajectory_control --cov-report=term 
    - Download the **entire folder**.
    - You can do this by cloning the repository:
      ```bash
-     git clone https://git.hs-coburg.de/TEAM_BLAZE/control.git
+     git clone https://git.hs-coburg.de/TEAM_BLAZE/trajectory_control.git
      ```
    - On your local machine, open [index.html](trajectory_control/test/htmlcov/index.html) in a browser.
 
