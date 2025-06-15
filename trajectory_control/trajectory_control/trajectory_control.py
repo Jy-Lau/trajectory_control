@@ -161,9 +161,10 @@ class Control(Node):
         msg.steering_angle = steering_angle_deg
         normalized_steering = abs(steering_angle_deg) / self.max_steer
         speed = self.max_velocity - (self.max_velocity - self.min_velocity) * normalized_steering
-        msg.speed = 0.0 if self.emergency_stop else speed
+        speed = 0.0 if self.emergency_stop else speed
+        msg.speed = speed
         self.publisher_cmd_ackermann.publish(msg)
-        self.get_logger().info(f'Steering angle: {steering_angle}, Velocity: {speed}')
+        self.get_logger().info(f'Steering angle: {steering_angle_deg}, Velocity: {speed}')
 
     def emergency_stop_request(self, request, response):
         self.emergency_stop = request.data
