@@ -8,7 +8,10 @@ from custom_msg.msg import PathStage
 from ackermann_msgs.msg import AckermannDrive
 from tf_transformations import euler_from_quaternion
 import numpy as np
+from nav_msgs.msg import Odometry, OccupancyGrid
+rom nav_msgs.msg import Odometry , Path
 import math
+from rclpy.qos import QoSProfile, ReliabilityPolicy, HistoryPolicy
 from ament_index_python.packages import get_package_share_directory
 import yaml
 import os
@@ -40,6 +43,10 @@ class Control(Node):
         self.k_gain = controller_params['k_gain']
         
         # DWA params
+        # Load robot dimensions (rectangle shape)['robot_width']
+        self.robot_length = controller_params['robot_length']  # meters
+        self.robot_width = controller_params['robot_width']    # meters
+        
         self.max_accel = controller_params['max_accel']
         self.max_decel = controller_params['max_decel']
         self.dwa_max_speed = controller_params['max_speed']
@@ -48,43 +55,61 @@ class Control(Node):
         self.steer_samples = controller_params['steer_samples']
         self.dt = controller_params['dt']
         self.predict_time = controller_params['predict_time']
-        self.obstacle_inflation_radius = controller_params['obstacle_inflation_radius'] 
+        self.v_res=controller_params['v_res']
+        self.omega_res=controller_params['omega_res']
+        
         
 
-        # Waypoint tracking parameters 
+        self.declare_parameter('controller_mode', 2)
+        self.mode = self.get_parameter('controller_mode').get_parameter_value().integer_value
+        self.wheelbase = controller_params['wheelbase']
+        self.dwa_flag=False
+        self.path_points=None
         self.cur_position = None
-        self.cur_yaw = 0.0
-        self.cur_linear_vel = 0.0
         self.last_waypoints = None
-        self.current_index = 0 
-        self.is_final_dest = False
-        self.emergency_stop = False
-        
-        # Path yaw for Stanley
-        self.path_yaw = None
-
-        # Costmap
+        self.current_index = 0
         self.costmap = None
-        self.costmap_info = None
-
-        # Control mode: 'stanley' , 'dwa' or 'Pure pursuit'
-        #BUT NOW WE USING STANLY AND DWA ONLY 
-        #SO THE MAIN CONTROLLER IS STANLY NAD SWITCH TO DWA JUST TO AVOID OBSTECLE
-        self.control_mode = 'stanley'
-        
+        self.is_final_dest = False
+        self.cur_linear_velocities = None
+        self.yaw = 0.0
+        self.create_timer(1.0 / 30.0, self.update_waypoint_index)
+        self.create_timer(1.0 / 30.0, self.control_loop)
+ 
+        qos = QoSProfile(
+            reliability=ReliabilityPolicy.RELIABLE,
+            history=HistoryPolicy.KEEP_LAST,
+            depth=5
+        )
         
         # Subscribers
         self.subscription_odom = self.create_subscription(Odometry, '/odom', self.callbackOdom, 10)
-        self.subscription_path = self.create_subscription(PathStage, '/path_stage', self.callbackPath, 10)
-        self.create_subscription(OccupancyGrid, '/cost_map', self.callback_costmap, 10)
+        self.subscription_path = self.create_subscription(Path, '/path_stage', self.callbackPath, 10)
+        self.subscription_cost_map = self.create_subscription(OccupancyGrid, '/cost_map', self.callback_cost_map,qos  )
+
 
         # Publishers
         self.publisher_cmd_ackermann = self.create_publisher(AckermannDrive,'/ackermann_drive',30)
         self.publisher_dest_reached = self.create_publisher(Bool,'/dest_reached',10)
+        self.dwa_path_pub = self.create_publisher(Path, "/dwa_path", 10)
 
         # Emergency stop service
         self.srv = self.create_service(SetBool, '/emergency_stop', self.emergency_stop_request)
         self.get_logger().info('emergency_stop service is ready.')
+        
+        if self.mode == 1:
+            self.get_logger().info('Pure pursuit initialized!')
+            self.create_timer(1.0 / 30.0, self.pure_pursuit)
+        elif self.mode == 2:
+            self.get_logger().info('Stanley initialized! ')
+            self.path_yaw = None
+            self.create_timer(1.0 / 30.0, self.stanley_control)
+        elif self.mode == 3:
+            self.get_logger().info('DWA initialized!')
+            self.create_timer(1.0 / 30.0, self.run_dwa)
+        else:
+            self.get_logger().error(f"Invalid controller mode {self.mode}")
+            rclpy.shutdown()
+            sys.exit(1)
 
     def callbackOdom(self, msg):
         self.cur_position = msg.pose.pose.position
@@ -103,11 +128,18 @@ class Control(Node):
             self.get_logger().info(f'Same wp: {waypoints} received, ignored')
             return
         self.last_waypoints = waypoints
-        self.is_final_dest=msg.is_final_stage
+        #self.is_final_dest=msg.is_final_stage
         self.current_index = 0
-    def callback_costmap(self, msg: OccupancyGrid):
-        self.costmap = np.array(msg.data).reshape((msg.info.height, msg.info.width))
+        
+    def callback_cost_map(self, msg):
         self.costmap_info = msg.info
+        self.costmap_resolution = msg.info.resolution
+        self.costmap_origin = (msg.info.origin.position.x, msg.info.origin.position.y)
+        width = msg.info.width
+        height = msg.info.height
+        data = np.array(msg.data).reshape((height, width))
+        self.costmap = np.where(data > 50, 1, 0)
+        
     def update_waypoint_index(self):
         if self.last_waypoints ==None or self.cur_position ==None:
             return
@@ -176,150 +208,220 @@ class Control(Node):
         self.get_logger().info(f'Pose x:{closest_x}, y:{closest_y} at wp index {self.current_index}, heading error: {heading_error}, cte: {cross_track_error}, cross track steering:{cross_track_steering}')
         self.__pub_ackermann(steering_angle)
 
-    def __pub_ackermann(self, steering_angle): #Negative: turn left; Positive: turn right
+    def __pub_ackermann(self, steering_angle, velocity=None):
         msg = AckermannDrive()
-        # Stanley and pure pursuit calculates vector from ego vehicle to the waypoint, hence it will gives positive steering angle if waypoint is at the left of the vehicle,
-        # but the controller takes negative steering angle as left turn, hence we need to reverse the sign
-        steering_angle_deg = np.clip(math.degrees(-steering_angle), -self.max_steer, self.max_steer) 
+        steering_angle_deg = np.clip(math.degrees(-steering_angle), -self.max_steer, self.max_steer)
         msg.steering_angle = steering_angle_deg
-        normalized_steering = abs(steering_angle_deg) / self.max_steer
-        speed = self.max_velocity - (self.max_velocity - self.min_velocity) * normalized_steering
-        speed = 0.0 if self.emergency_stop else speed
-        msg.speed = speed
+ 
+        if velocity is None:
+            normalized_steering = abs(steering_angle_deg) / self.max_steer
+            velocity = self.max_velocity - (self.max_velocity - self.min_velocity) * normalized_steering
+ 
+        msg.speed = 0.0 if self.emergency_stop else velocity
         self.publisher_cmd_ackermann.publish(msg)
-        self.get_logger().info(f'Steering angle: {steering_angle_deg}, Velocity: {speed}')
+        self.get_logger().info(f'Steering: {steering_angle_deg:.2f} deg, Speed: {msg.speed:.2f}')
      
      
      
    
-    def dwa_control(self):
-        """
-        Dynamic Window Approach local planner.
-        Returns True if found a valid command, False otherwise.
-        """
-        # Predict possible velocities and steering commands
-        best_score = float('-inf')
-        best_cmd = None
-
-        v_samples = np.linspace(self.dwa_min_speed, self.dwa_max_speed, self.velocity_samples)
-        steer_samples = np.linspace(-self.max_steer, self.max_steer, self.steer_samples)
-
-        # For each candidate control command, simulate trajectory and score it
-        for v in v_samples:
-            for steer in steer_samples:
-                traj = self.simulate_trajectory(v, steer)
-                if not self.is_trajectory_collision_free(traj):
-                    continue
-
-                # Score trajectory: combine heading to goal, speed, clearance etc.
-                heading_score = self.evaluate_heading(traj)
-                speed_score = v / self.dwa_max_speed
-                clearance_score = self.evaluate_clearance(traj)
-
-                total_score = 0.6 * heading_score + 0.2 * speed_score + 0.2 * clearance_score
-
-                if total_score > best_score:
-                    best_score = total_score
-                    best_cmd = (v, steer)
-
-        if best_cmd is None:
-            return False
-
-        # Publish best command
-        cmd = AckermannDrive()
-        cmd.speed = best_cmd[0]
-        cmd.steering_angle = best_cmd[1]
-        self.publisher_cmd_ackermann.publish(cmd)
-        return True
-    def simulate_trajectory(self, v, steer):
-        """
-        Simulate trajectory from current state using Ackermann bicycle model.
-        Returns list of (x, y, yaw) tuples.
-        """
+    def run_dwa(self):
+        if self.costmap is None or self.cur_position is None or self.cur_linear_velocities is None:
+            return
+        if self.last_waypoints is None or self.current_index >= len(self.last_waypoints):
+            return
+ 
+        self.get_logger().info("######## DWA #######")
+ 
+        # State: [x, y, yaw, v, omega]
         x = self.cur_position.x
         y = self.cur_position.y
-        yaw = self.cur_yaw
-        traj = []
-        dt = self.dt
+        yaw = self.yaw
+        v = np.hypot(self.cur_linear_velocities.x, self.cur_linear_velocities.y)
+        omega = 0.0
+ 
+        best_score = -np.inf
+        best_traj = None
+        best_cmd = None  # Changed from (0.0, 0.0) to None to properly check failure
+ 
+        for v_sample in np.arange(0.0, self.max_velocity + self.v_res, self.v_res):
+            for omega_sample in np.arange(-1.5, 1.5 + self.omega_res, self.omega_res):
+                traj = []
+                px, py, pyaw, pv = x, y, yaw, v_sample
+                collision = False
+ 
+                for _ in np.arange(0, self.predict_time, self.dt):
+                    px += pv * math.cos(pyaw) * self.dt
+                    py += pv * math.sin(pyaw) * self.dt
+                    pyaw += omega_sample * self.dt
+                    traj.append((px, py, pyaw))
+ 
+                    if self.check_collision(px, py, pyaw):
+                        collision = True
+                        break
+ 
+                if collision:
+                    continue
+ 
+                goal_x, goal_y = self.last_waypoints[self.current_index]
+                dist_to_goal = np.hypot(goal_x - px, goal_y - py)
+                heading = math.atan2(goal_y - py, goal_x - px)
+                heading_diff = abs(math.atan2(math.sin(heading - pyaw), math.cos(heading - pyaw)))
+ 
+                score = - dist_to_goal - heading_diff  # Minimize distance and angle
+ 
+                if score > best_score:
+                    best_score = score
+                    best_traj = traj
+                    best_cmd = (v_sample, omega_sample)
+ 
+        if best_cmd is None or best_traj is None:
+            self.get_logger().warn(" DWA failed: No valid trajectory found.")
+        # Optionally, publish an empty path or stop command here
+            return
+ 
+        steering_angle = math.atan2(self.wheelbase * best_cmd[1], best_cmd[0])
+        self.__pub_ackermann(steering_angle, best_cmd[0])
+        self.get_logger().info(f"DWA succeeded: Best trajectory score: {best_score:.2f}")
+        self.get_logger().info(f"DWA: steering {math.degrees(steering_angle):.2f} deg, velocity {best_cmd[0]:.2f}")
+        self.get_logger().info(f"Trajectory length: {len(best_traj)} points")
+ 
+        for i, state in enumerate(best_traj):
+            self.get_logger().info(f"  [{i}] x={state[0]:.2f}, y={state[1]:.2f}, θ={math.degrees(state[2]):.2f} deg")
+ 
+     # Publish trajectory to RViz
+        self.publish_dwa_path(best_traj)
+        
+        
+    def check_collision(self, x, y, yaw):
+        if self.costmap is None:
+            return False
+ 
+        half_length = self.robot_length / 2.0
+        half_width = self.robot_width / 2.0
+ 
+        # Robot corners in robot frame (counterclockwise starting front-right)
+        corners = np.array([
+            [ half_length,  half_width],
+        [ half_length, -half_width],
+        [-half_length, -half_width],
+        [-half_length,  half_width]
+        ])
+ 
+        # Rotation matrix
+        cos_yaw = math.cos(yaw)
+        sin_yaw = math.sin(yaw)
+        rot = np.array([
+        [cos_yaw, -sin_yaw],
+        [sin_yaw,  cos_yaw]
+    ])
+ 
+        # Transform corners to world frame
+        world_corners = (rot @ corners.T).T + np.array([x, y])
+ 
+        # Check each corner against the costmap
+        for cx, cy in world_corners:
+            gx = int((cx - self.costmap_origin[0]) / self.costmap_resolution)
+            gy = int((cy - self.costmap_origin[1]) / self.costmap_resolution)
+ 
+            if 0 <= gx < self.costmap.shape[1] and 0 <= gy < self.costmap.shape[0]:
+                if self.costmap[gy, gx] == 1:
+                    return True  # Obstacle at corner
+            else:
+                return True  # Out of bounds treated as collision
+ 
+        return False  # No collisions
+        
+    def simulate_trajectory(self, velocity, steer):
+        x = self.cur_position.x
+        y = self.cur_position.y
+        yaw = self.yaw
+        dt = 0.1
+        time_horizon = 2.0
+        steps = int(time_horizon / dt)
+        score = 0.0
+ 
+        for _ in range(steps):
+            x += velocity * math.cos(yaw) * dt
+            y += velocity * math.sin(yaw) * dt
+            yaw += velocity / self.wheelbase * math.tan(steer) * dt
+ 
+            if self.is_occupied(x, y):
+                return -float('inf'), True
+ 
+            if self.last_waypoints:
+                goal_x, goal_y = self.last_waypoints[-1]
+                dist_to_goal = math.hypot(goal_x - x, goal_y - y)
+                score -= dist_to_goal
+ 
+        return score, False
 
-        for _ in np.arange(0, self.predict_time, dt):
-            traj.append((x, y, yaw))
-            x += v * math.cos(yaw) * dt
-            y += v * math.sin(yaw) * dt
-            yaw += v / self.wheelbase * math.tan(steer) * dt
-        return traj
+    
 
-    def is_trajectory_collision_free(self, traj):
-        """
-        Check if trajectory collides with obstacles in costmap.
-        """
-        if self.costmap is None or self.costmap_info is None:
-            return True  # No costmap, assume free
+    def is_occupied(self, x, y):
+        if self.cost_map is None:
+            return False
+ 
+        map_data = self.cost_map.data
+        resolution = self.cost_map.info.resolution
+        origin = self.cost_map.info.origin.position
+        width = self.cost_map.info.width
+        height = self.cost_map.info.height
+ 
+        ix = int((x - origin.x) / resolution)
+        iy = int((y - origin.y) / resolution)
+ 
+        if ix < 0 or iy < 0 or ix >= width or iy >= height:
+            return True
+ 
+        idx = iy * width + ix
+        return map_data[idx] > 50
+ 
+    def publish_dwa_path(self, trajectory):
+        path_msg = Path()
+        path_msg.header.stamp = self.get_clock().now().to_msg()
+        path_msg.header.frame_id = "map"  
+ 
+        for state in trajectory:
+            pose = PoseStamped()
+            pose.header = path_msg.header
+            pose.pose.position.x = state[0]  # x
+            pose.pose.position.y = state[1]  # y
+            pose.pose.position.z = 0.0
+            pose.pose.orientation = self.yaw_to_quaternion(state[2])  # theta → quaternion
+ 
+            path_msg.poses.append(pose)  
+ 
+        self.dwa_path_pub.publish(path_msg)
+ 
+    def yaw_to_quaternion(self, yaw):
+        q = Quaternion()
+        q.w = math.cos(yaw / 2.0)
+        q.x = 0.0
+        q.y = 0.0
+        q.z = math.sin(yaw / 2.0)
+        return q
 
+    def detect_obstacle(self):
+        if self.costmap is None or self.cur_position is None:
+            return False
+ 
+        grid_x = int((self.cur_position.x - self.costmap_origin[0]) / self.costmap_resolution)
+        grid_y = int((self.cur_position.y - self.costmap_origin[1]) / self.costmap_resolution)
+ 
         height, width = self.costmap.shape
-
-        for x, y, _ in traj:
-            map_x = int((x - self.costmap_info.origin.position.x) / self.costmap_info.resolution)
-            map_y = int((y - self.costmap_info.origin.position.y) / self.costmap_info.resolution)
-
-            if map_x < 0 or map_x >= width or map_y < 0 or map_y >= height:
-                return False  # outside map bounds = collision
-
-            if self.costmap[map_y, map_x] >= 50:
-                return False
-
-        return True
-
-    def evaluate_heading(self, traj):
-        """
-        Score trajectory by heading toward final waypoint.
-        """
-        if self.last_waypoints is None or self.current_index >= len(self.last_waypoints):
-            return 0.0
-        goal_x, goal_y = self.last_waypoints[self.current_index]
-        last_x, last_y, _ = traj[-1]
-        heading_to_goal = math.atan2(goal_y - last_y, goal_x - last_x)
-        _, _, final_yaw = traj[-1]
-        heading_diff = abs(heading_to_goal - final_yaw)
-        heading_diff = min(heading_diff, 2 * math.pi - heading_diff)
-        return 1.0 - heading_diff / math.pi  # Normalize between 0 and 1
-
-
-    def evaluate_clearance(self, traj):
-        """
-    Score trajectory by clearance from obstacles (higher better).
-    Here we approximate by minimum distance to obstacles along trajectory.
-         """
-        if self.costmap is None or self.costmap_info is None:
-            return 1.0  # Best clearance if no map
-
-        min_dist = float('inf')
-        for x, y, _ in traj:
-            map_x = int((x - self.costmap_info.origin.position.x) / self.costmap_info.resolution)
-            map_y = int((y - self.costmap_info.origin.position.y) / self.costmap_info.resolution)
-
-            if 0 <= map_x < self.costmap_info.width and 0 <= map_y < self.costmap_info.height:
-                if self.costmap[map_y][map_x] >= 50:
-                    return 0.0  # Collides, no clearance
-                else:
-                    # Check neighborhood cells for obstacles to approximate clearance
-                    for dx in [-1, 0, 1]:
-                        for dy in [-1, 0, 1]:
-                            nx, ny = map_x + dx, map_y + dy
-                            if 0 <= nx < self.costmap_info.width and 0 <= ny < self.costmap_info.height:
-                                if self.costmap[ny][nx] >= 50:
-                                    # Compute Euclidean distance from traj point to obstacle cell center
-                                    obs_x = self.costmap_info.origin.position.x + (nx + 0.5) * self.costmap_info.resolution
-                                    obs_y = self.costmap_info.origin.position.y + (ny + 0.5) * self.costmap_info.resolution
-                                    dist = math.hypot(x - obs_x, y - obs_y)
-                                    if dist < min_dist:
-                                        min_dist = dist
-    # Normalize clearance score: set a max distance threshold for scoring (e.g. 3 meters)
-        max_dist = 3.0
-        clearance_score = min(min_dist / max_dist, 1.0)
-        return clearance_score
-
-
+        radius_cells = int(self.robot_radius / self.costmap_resolution)
+ 
+        # Search forward region
+        for dx in range(0, radius_cells * 3):
+            for dy in range(-radius_cells, radius_cells):
+                x = grid_x + dx
+                y = grid_y + dy
+                if 0 <= x < width and 0 <= y < height:
+                    if self.costmap[y, x] == 1:
+                        self.get_logger().info("Obstacle detected in costmap ahead.")
+                        return True
+        return False
+        
     def publish_stop(self):
         cmd = AckermannDrive()
         cmd.speed = 0.0
@@ -332,27 +434,19 @@ class Control(Node):
         response.success = True
         self.get_logger().info(msg)
         return response
+        
      def control_loop(self):
-        if self.emergency_stop:
-            self.publish_stop()
-            obstacle_detected = self.detect_obstacles()
-            if self.control_mode != 'dwa':
-                self.get_logger().info('Obstacle detected! Switching to DWA.')
-            self.control_mode = 'dwa'
-            success = self.dwa_control()
-            if not success:
-                self.get_logger().warn('No collision-free path found by DWA, stopping vehicle.')
-                self.publish_stop()
+    # Prioritize emergency stop
+        if self.emergency_stop and self.dwa_flag == False:
+            self.get_logger().info("Switching to DWA (Emergency or Obstacle detected)")
+            self.dwa_flag=True
+            self.run_dwa()
+            #self.stanley_control_0()
+ 
         else:
-            if self.control_mode != 'stanley':
-                self.get_logger().info('Path clear, switching back to Stanley.')
-            self.control_mode = 'stanley'
+            self.get_logger().info("Using Stanley controller (Normal operation)")
+            #self.dwa_flag = False
             self.stanley_control()
-            
-            # After stopping, switch to DWA mode to avoid obstacle
-
-        if self.cur_position is None or self.last_waypoints is None or self.current_index >= len(self.last_waypoints):
-            return  
 
 def main(args=None):
     rclpy.init(args=args)
