@@ -1,14 +1,14 @@
 #  Trajectory Control
-ROS2 control package for Team Blaze.
+ROS2 Trajectory Control package for Team Blaze.
 
 ## Main Contributor
-[Jia Yong Lau](https://git.hs-coburg.de/jia0198s)
+[Tarek Abdelmeguid](https://git.hs-coburg.de/Tarek_Abdelmeguid)
 
-## Supporting Contributor
-[Swaroop Somaling Tubaki](https://git.hs-coburg.de/swaroop_somaling_tubaki) 
+
 
 ## Overview
-This package implements a control node that receives real-time data from the [localization](https://git.hs-coburg.de/TEAM_BLAZE/localization) module, including the current position, orientation, linear velocity, and angular velocity of the ego vehicle. It also receives a sequence of desired waypoints (with position, orientation, and target velocity) from the [local planning](https://git.hs-coburg.de/TEAM_BLAZE/local_planning) module.Based on this information, the node calculates steering and speed commands using either the Stanley Controller or [Pure Pursuit Controller](https://www.mathworks.com/help/nav/ug/pure-pursuit-controller.html) for accurate trajectory tracking.The computed control commands are published to the [/ackermann\_drive](https://github.com/ros-drivers/ackermann_msgs/tree/ros2) topic, which is consumed by the [ros2arduino](https://git.hs-coburg.de/Autonomous_Driving/ros2arduino) node. This node converts the ROS 2 message format and communicates with the Arduino-based motor controller via a serial interface.Additionally, the control node detects when the ego vehicle reaches the final destination and publishes this status on the `/dest_reached` topic. An `/emergency_stop` feature is also implemented, allowing [Obstacle Detection](https://git.hs-coburg.de/TEAM_BLAZE/obstacle_detection.git) module to halt the vehicle via a service call.
+This package implements a trajectory control component that integrates real-time vehicle state from the **`localization`** component **`/odom`**, the global path from the **local planning** component **`/path_stage`**, and obstacle information from the occupancy grid **`/cost_map`**. It dynamically switches between the **Stanley Controller** for smooth path following when no obstacles are detected, and the **Dynamic Window Approach (DWA) controller** for real-time local collision avoidance when obstacles appear. The DWA controller considers the vehicle footprint (**0.7 m length, 0.3 m width**) to generate safe, collision-free local trajectories, which are published for RViz visualization on the **`/dwa_path`** topic. Control commands are published as Ackermann drive messages on **`/ackermann_drive`** to actuate the vehicle. The component also monitors destination status on **`/dest_reached`** and supports emergency stopping via a service call triggered by the obstacle detection component.
+
 
 ## Table of Contents
 - [Architecture Diagram](#architecture-diagram)
@@ -21,40 +21,65 @@ This package implements a control node that receives real-time data from the [lo
 
 ## Architecture diagram
 ```mermaid
+%%{init: {"theme": "default"}}%%
 graph LR
-    odom["/odom"]
-    path_stage["/path_stage"]
-    trajectory_control["trajectory_control"]:::ellipseClass
-    ackermann_drive["/ackermann_drive"]
-    dest_reached["/dest_reached"]
+    odom["Localization"]:::grayEllipse
+    path_planning["Path Planning"]:::grayEllipse
+    trajectory_control["Trajectory Control"]:::cyanEllipse
+    decision_core["Decision Core"]:::grayEllipse
+    arduino["Arduino"]:::grayEllipse
+    rviz["RViz"]:::grayEllipse
 
-    odom --> trajectory_control
-    path_stage --> trajectory_control
-    trajectory_control --> ackermann_drive
-    trajectory_control --> dest_reached
+    odom -- "/odom" --> trajectory_control
+    path_planning -- "/path_stage" --> trajectory_control
 
-    classDef ellipseClass fill:#00008B,stroke:#333,stroke-width:2px,rx:50,ry:25;
+    trajectory_control -- "/dest_reached" --> decision_core
+
+    trajectory_control -- "/dwa_path" --> rviz
+    trajectory_control -- "/ackermann_drive" --> arduino
+
+    %% Ellipse shape class
+    classDef ellipseClass rx:50, ry:25, stroke:#FFFFFF, stroke-width:2px, font-weight:bold;
+
+    %% Cyan fill for trajectory_control
+    classDef cyanEllipse fill:#00CED1, color:#000000, stroke:#000000, stroke-width:1.5px;
+
+    %% Gray fill for others
+    classDef grayEllipse fill:#D3D3D3, color:#000000, stroke:#000000, stroke-width:1.5px;
+
+    %% Apply ellipse shape to all nodes
+    class odom,path_planning,trajectory_control,decision_core,arduino,rviz ellipseClass;
+
+
+
 ```
 
-## User story 1.2
-1.2) As a trajectory control component, I want to implement stanley controller, so that I can minimize the cross-track error and heading error while ego-vehicle is moving.
+## User story 1.1
+**1.1)** **As a  trajectory control component, I want to generate local collision-free trajectories based on the current vehicle position, costmap, and global path,so that the ego-vehicle can avoid obstacles in real time while following the intended path**.
+
 ### Acceptance criterias
-1.2.1) The component should subscribes to /path_stage topic to get the way points of desired x,y position from path planning component.
 
-1.2.2) The component should subscribes to /odom topic to get the current yaw angle orientation, x,y position and linear velocity of the ego-vehicle.
+**1.1.1)** The trajectory control shall subscribe to /odom to get the real-time pose of the ego-vehicle.
 
-1.2.3) The component should ensure cross track error does not exceed 0.5m while driving.
+**1.1.2)** The trajectory control component shall subscribe to /path_stage, using the global path to stay aligned with the high-level plan.
 
-1.2.4) The component should ensure heading error does not exceed pi/4 or 45 degree while driving.
+**1.1.3)** The trajectory control component shall subscribe to /cost_map,(OccupancyGrid message) receiving the local occupancy grid with updated obstacle information.
 
-## User story 4.3
-4.3) As a trajectory control component, I want to navigate to the hospital when a medical emergency is triggered, so that the autonomous shuttle can quickly and safely reach medical assistance in critical situations.
-### Acceptance criterias
-4.3.1) The component shall have a pointer internally to track if the vehicle has reached the waypoint before moving to the next waypoint published by path planning component.
+**1.1.4)** The trajectory control component shall use the DWA (Dynamic Window Approach) algorithm to choose a safe path that avoids obstacles and follows the global route.
 
-4.3.2) The component shall set a threshold of 0.4m euclidean distance between current vehicle and the waypoint to determine if the vehicle has reached the waypoint.
+**1.1.5)** The trajectory control component shall publish driving commands as: ackermann_msgs/AckermannDrive on the /ackermann_drive topic, which control the steering and speed of the ego-vehicle.
 
-4.3.3) The component shall publish AckermannDrive messages to the /ackermann_drive topic (to be received by the ros2arduino node) at not more than 30Hz to control the vehicle's steering angle and speed.
+**1.1.6)** If no collision-free path is found, the vehicle shall safely stop and wait for a new valid path.
+
+**1.1.7)** When no obstacle is detected in the local environment (based on /cost_map ), the Stanley controller shall be used to follow the global path published by the path planning
+
+**1.1.8)** When an obstacle is detected that obstructs the global path, the system shall switch to the DWA controller, which will compute a local trajectory to avoid the obstacle using the cost map.
+
+**1.1.9)** Once the obstacle is successfully avoided and the path ahead is clear, the system shall automatically switch back to the Stanley controller to resume following the global path.
+
+**1.1.10)** Vehicle size for DWA is defined as :Vehicle Length :0.7
+Vehicle Width :0.3
+
 
 
 ## Nodes
@@ -66,17 +91,25 @@ graph LR
 | `/path_stage`          | `custom_msg/msg/PathStage`    | Input     | Array of desired poses to be followed. Includes a flag to indicate final destination. |
 | `/ackermann_drive`     | `ackermann_msgs/msg/AckermannDrive` | Output    | Sends drive commands (speed and steering angle) to the ego vehicle.        |
 | `/dest_reached`        | `std_msgs/msg/Bool`           | Output    | Publishes a flag indicating whether the final destination has been reached.|
+| `/dwa_path`          | `av_msgs/msg/Path`    | Output     | Publishes a list of waypoints generated by the DWA algorithm for RViz visualization. Each waypoint represents a point along the selected local trajectory. |
 
 
 
 #### Parameters (Runtime-Adjustable)
 | Parameter Name         | Type       | Description                                                                 |
 |------------------------|------------|-----------------------------------------------------------------------------|
-| `controller_mode`      | `int`      | Selects the controller to use. 1 = Pure Pursuit, 2 = Stanley (default = 2) |
+| `controller_mode`      | `int`      | Selects the controller to use. 1 = Pure Pursuit, 2 = Stanley (default = 2) and 3 =DWA|
 | `max_velocity`         | `float`    | Maximum velocity of the ego vehicle.                                       |
-| `lookahead_distance`   | `float`    | Distance ahead of the vehicle for Pure Pursuit lookahead point.            |
+| `mIN_velocity`         | `float`    | Mimimum velocity of the ego vehicle.                                       |
+| `threshold`            | `float`    | Euclidean distance in metres to consider as waypoint reached.              |
 | `wheelbase`            | `float`    | Distance between front and rear axles of the vehicle.                      |
-| `k`                    | `float`    | Gain for Stanley controller.                                               |
+| `k_gain`                    | `float`    | Gain for Stanley controller.                                           |
+| `predict_time`                    | `float`    | Prediction horizon in seconds.                                               |
+| `dt`                    | `float`    | Time step for trajectory simulation.                                               |
+| `v_res`                    | `float`    |  Linear velocity resolution (m/s).                                              |
+| `omega_res`                    | `float`    | Angular velocity resolution (rad/s).                                               |
+| `robot_length`                    | `float`    | Vehicle length in meters.                                               |
+| `robot_width`                    | `float`    | Vehicle width in meters .                                               |
 
 ### Services
 
