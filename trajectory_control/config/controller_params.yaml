@@ -1,23 +1,16 @@
-min_velocity: 0.5
+min_velocity: 0.3
 max_velocity: 1.0
 max_steer: 30.0
-threshold: 0.4 # Euclidean distance in metres to consider as waypoint reached
-wheelbase: 0.5 # Distance between front and rear axle
+threshold: 0.4        # Euclidean distance in metres to consider as waypoint reached
+wheelbase: 0.5        # Distance between front and rear axle
 k_gain: 1
 
 
 #  DWA parameters
-
-max_accel: 1.0          # max acceleration (m/s^2)
-max_decel: -1.0         # max deceleration (m/s^2)
-max_speed: 1.0          # max speed (m/s)
-min_speed: 0.0          # min speed (m/s)
-velocity_samples: 5     # number of velocity samples
-steer_samples: 7        # number of steering angle samples
-dt: 0.1                 # time step for trajectory simulation (s)
-predict_time: 1.5       # time horizon for trajectory simulation (s)
-robot_length: 0.7       
-robot_width : 0.3
-v_res: 0.2
-omega_res: 0.2
+predict_time:  2.0    # Prediction horizon
+dt: 0.1               # Time step for prediction
+v_res: 0.1            # Velocity resolution for DWA sampling
+omega_res: 0.1        # Angular velocity resolution for DWA sampling
+robot_length: 0.7     # Vehicle Length in  meters  
+robot_width : 0.3     # Vehicle Width in  meters
 
