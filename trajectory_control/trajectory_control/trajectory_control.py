@@ -699,7 +699,16 @@ class Control(Node):
         elif obstacle_detected:
             self.get_logger().warn("Obstacle detected. Forcing DWA.")
             effective_mode = 3
-        
+        if self.cur_position is not None:
+            if self.cur_position.x < 2.0 and self.cur_position.y > 0.0:
+                self.get_logger().debug("Robot in restricted region (X < 2.0, Y > 0.0).")
+                self.mode = 2
+                effective_mode=2
+                self.get_logger().debug("Calling Stanley controller.")
+                self.stanley_control()
+
+
+
         # Log mode changes only when they actually happen
         if effective_mode == 3 and previous_mode != 3:
             self.get_logger().warn("Switching to DWA controller due to override.")
@@ -737,6 +746,8 @@ class Control(Node):
             self.__pub_ackermann(0.0, 0.0, caller="Unknown Mode")
         
         self.get_logger().debug("Control loop iteration finished.")
+        
+       
 def main(args=None):
     rclpy.init(args=args)
     control_node = Control()
