@@ -163,6 +163,128 @@ class Control(Node):
             self.get_logger().info(f"Reached waypoint {self.current_index}/{len(self.last_waypoints)} at ({pose_x:.2f}, {pose_y:.2f}). Distance remaining to next WP: {dist:.2f}")
 
 
+    def find_closest_path_waypoint(self, current_x, current_y, current_yaw):
+        """
+        Finds the closest waypoint on the global path that is ahead of the robot.
+        Used to re-align the current_index after a DWA maneuver.
+        """
+        if self.last_waypoints is None or not self.last_waypoints:
+            return 0 # Default to the start if no waypoints
+
+        min_distance = float('inf')
+        best_index = self.current_index # Start searching from the current index forward
+
+        # Search a window of waypoints ahead to find the most appropriate one
+        # This helps in rejoining the path after deviations.
+        search_end_index = min(len(self.last_waypoints), self.current_index + 20) # Search 20 waypoints ahead, adjust as needed
+
+        for i in range(self.current_index, search_end_index):
+            wp_x, wp_y = self.last_waypoints[i]
+            
+            dx = wp_x - current_x
+            dy = wp_y - current_y
+            distance = np.hypot(dx, dy)
+
+            # Check if the waypoint is generally in front of the robot (within 90 degrees)
+            angle_to_wp = math.atan2(dy, dx)
+            angle_diff = abs(math.atan2(math.sin(angle_to_wp - current_yaw), math.cos(angle_to_wp - current_yaw)))
+
+            if angle_diff < math.pi / 2: # Waypoint is generally in front of the robot
+                if distance < min_distance:
+                    min_distance = distance
+                    best_index = i
+        
+        # If no suitable waypoint was found ahead in the search window, keep the current index.
+        # This can happen if the robot is very far off path or at the very end.
+        if best_index == self.current_index and min_distance == float('inf'):
+            self.get_logger().warn("Could not find a suitable waypoint ahead on the path. Keeping current index.")
+            
+        return best_index
+
+    def get_dwa_lookahead_goal(self, current_x, current_y):
+        """
+        Finds a lookahead point on the global path for DWA's local goal.
+        This point is 'lookahead_distance_dwa' meters along the path from the robot's current position.
+        """
+        if self.last_waypoints is None or not self.last_waypoints:
+            return None, None # No path available
+
+        # Start searching from the current_index, as this is the most relevant part of the path
+        # after the robot has potentially passed previous waypoints.
+        path_segment_start_index = self.current_index
+
+        # If we are at the very end of the path, the goal is the final waypoint
+        if path_segment_start_index >= len(self.last_waypoints):
+            return self.last_waypoints[-1] # Return the last waypoint as the goal
+
+        # Iterate through path segments to find the lookahead point
+        for i in range(path_segment_start_index, len(self.last_waypoints) - 1):
+            p1_x, p1_y = self.last_waypoints[i]
+            p2_x, p2_y = self.last_waypoints[i+1]
+
+            segment_length = np.hypot(p2_x - p1_x, p2_y - p1_y)
+            if segment_length == 0: # Avoid division by zero for identical points
+                continue
+
+            # Project robot's current position onto the segment (p1, p2)
+            # Vector from p1 to robot
+            v_robot_p1_x = current_x - p1_x
+            v_robot_p1_y = current_y - p1_y
+            
+            # Vector from p1 to p2 (segment vector)
+            v_p1_p2_x = p2_x - p1_x
+            v_p1_p2_y = p2_y - p1_y
+
+            dot_product = v_robot_p1_x * v_p1_p2_x + v_robot_p1_y * v_p1_p2_y
+            
+            # Parameter 't' along the segment [0, 1]
+            t = dot_product / (segment_length**2)
+            
+            # Clamped t to ensure projection falls within the segment
+            t = np.clip(t, 0.0, 1.0)
+
+            # Closest point on the segment to the robot
+            closest_x_on_segment = p1_x + t * v_p1_p2_x
+            closest_y_on_segment = p1_y + t * v_p1_p2_y
+
+            dist_from_robot_to_segment = np.hypot(current_x - closest_x_on_segment, current_y - closest_y_on_segment)
+
+            # Now, find the point 'lookahead_distance_dwa' meters *along the path* from the robot's current position.
+            # This is not just a straight line distance, but following the path segments.
+            remaining_dist_on_segment = np.hypot(p2_x - closest_x_on_segment, p2_y - closest_y_on_segment)
+            
+            if dist_from_robot_to_segment <= self.lookahead_distance_dwa * 2: # If robot is somewhat close to this segment (adjust multiplier)
+                # If the lookahead point falls within this segment
+                if remaining_dist_on_segment >= self.lookahead_distance_dwa:
+                    # Calculate the lookahead point on this segment
+                    ratio = self.lookahead_distance_dwa / remaining_dist_on_segment
+                    lookahead_x = closest_x_on_segment + ratio * (p2_x - closest_x_on_segment)
+                    lookahead_y = closest_y_on_segment + ratio * (p2_y - closest_y_on_segment)
+                    return lookahead_x, lookahead_y
+                else:
+                    # Lookahead point extends into next segment(s)
+                    # Accumulate distance and continue to next segment
+                    lookahead_remaining = self.lookahead_distance_dwa - remaining_dist_on_segment
+                    for j in range(i + 1, len(self.last_waypoints) - 1):
+                        p3_x, p3_y = self.last_waypoints[j]
+                        p4_x, p4_y = self.last_waypoints[j+1]
+                        segment_len = np.hypot(p4_x - p3_x, p4_y - p3_y)
+                        if segment_len == 0: continue # Avoid division by zero
+                        if lookahead_remaining <= segment_len:
+                            ratio = lookahead_remaining / segment_len
+                            lookahead_x = p3_x + ratio * (p4_x - p3_x)
+                            lookahead_y = p3_y + ratio * (p4_y - p3_y)
+                            return lookahead_x, lookahead_y
+                        else:
+                            lookahead_remaining -= segment_len
+            
+        # If the lookahead distance extends beyond the end of the path, or no suitable segment found
+        # target the final waypoint.
+        if self.last_waypoints:
+            return self.last_waypoints[-1]
+        return None, None # Should not happen if last_waypoints is checked
+        
+
     def pure_pursuit(self):
         if self.last_waypoints is None or self.cur_position is None or self.current_index >= len(self.last_waypoints):
             self.get_logger().debug("Pure pursuit: No waypoints or current position, or end of path.")
@@ -338,7 +460,12 @@ class Control(Node):
         best_traj = None
         best_cmd = None
 
-        goal_x, goal_y = self.last_waypoints[self.current_index]
+        # Determine the DWA's local lookahead goal from the global path
+        goal_x, goal_y = self.get_dwa_lookahead_goal(current_x, current_y)
+        if goal_x is None: # Fallback if no valid lookahead goal found
+            goal_x, goal_y = self.last_waypoints[self.current_index] # Use current waypoint as fallback
+            self.get_logger().warn("DWA: No lookahead goal found, falling back to current waypoint.")
+
 
         # Dynamic Window Approach - Velocity and Angular Velocity Sampling
         # Consider min_v and max_v from parameters, and also current_v and max_accel
@@ -558,23 +685,39 @@ class Control(Node):
      def control_loop(self):
         self.get_logger().debug(f"Control loop iteration started. Current mode: {self.mode}, Emergency stop: {self.emergency_stop}")
         
+        previous_mode = self.mode # Store the mode before potential change
+
         # Determine the effective controller mode for this loop iteration
         effective_mode = self.mode # Default to the configured mode
 
         # Check for conditions that override the default mode to DWA
+        obstacle_detected = self.detect_obstacle_for_dwa_trigger()
+
         if self.emergency_stop:
             self.get_logger().info("Emergency Stop active. Forcing DWA.")
             effective_mode = 3
-        elif self.detect_obstacle_for_dwa_trigger():
+        elif obstacle_detected:
             self.get_logger().warn("Obstacle detected. Forcing DWA.")
             effective_mode = 3
         
         # Log mode changes only when they actually happen
-        if effective_mode == 3 and self.mode != 3:
+        if effective_mode == 3 and previous_mode != 3:
             self.get_logger().warn("Switching to DWA controller due to override.")
-        elif effective_mode != 3 and self.mode == 3:
+        elif effective_mode != 3 and previous_mode == 3:
+            # ONLY when switching *back* from DWA to a path following controller
             self.get_logger().info("No override active. Switching back from DWA.")
-        
+            if self.cur_position is not None and self.last_waypoints is not None:
+                # Re-evaluate the current_index to find the closest valid waypoint on the path
+                # after the DWA maneuver.
+                new_current_index = self.find_closest_path_waypoint(
+                    self.cur_position.x, self.cur_position.y, self.yaw
+                )
+                if new_current_index != self.current_index:
+                    self.get_logger().info(f"Re-evaluating waypoint index after DWA. Old: {self.current_index}, New: {new_current_index}")
+                    self.current_index = new_current_index
+            else:
+                self.get_logger().warn("Cannot re-evaluate waypoint index: Missing robot pose or path.")
+            
         # Update the actual mode for the next iteration (important for persistent changes)
         self.mode = effective_mode
         self.get_logger().debug(f"Executing controller for mode: {self.mode}")
@@ -594,7 +737,6 @@ class Control(Node):
             self.__pub_ackermann(0.0, 0.0, caller="Unknown Mode")
         
         self.get_logger().debug("Control loop iteration finished.")
-
 def main(args=None):
     rclpy.init(args=args)
     control_node = Control()
