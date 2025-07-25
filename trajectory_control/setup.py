@@ -21,7 +21,7 @@ setup(
     maintainer_email='Jia-Yong.Lau@stud.hs-coburg.de',
     description='TODO: Package description',
     license='TODO: License declaration',
-    tests_require=['pytest'],
+    
     entry_points={
         'console_scripts': [
             'control = trajectory_control.trajectory_control:main',

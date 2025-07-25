@@ -15,7 +15,7 @@ from ament_index_python.packages import get_package_share_directory
 import yaml
 import os
 import sys
-from std_srvs.srv import SetBool
+from std_srvs.srv import SetBool, Trigger
 
 class Control(Node):
 
@@ -49,18 +49,19 @@ class Control(Node):
         self.v_res = controller_params['v_res']                # Velocity resolution for DWA sampling
         self.omega_res = controller_params['omega_res']        # Angular velocity resolution for DWA sampling
         
+        #  set to 2 (Stanley) .
+        self.declare_parameter('controller_mode', 2) # Default to Stanley
+        self.default_mode = self.get_parameter('controller_mode').get_parameter_value().integer_value
         
-        self.declare_parameter('controller_mode', 2)
-        self.mode = self.get_parameter('controller_mode').get_parameter_value().integer_value
-        
-        
-        self.dwa_flag = False # This flag is now mostly managed by the mode in control_loop
+        # Internal state variables
         self.cur_position = None
         self.last_waypoints = None
         self.current_index = 0
         self.is_final_dest = False # This flag needs to be set from PathStage msg if you use it
-        self.emergency_stop = False
+        self.run_dwa_override = False # New flag: True when /run_dwa service is called with true
+        self.traffic_red_light = False # New flag: True when /traffic_red service is called with true
         self.cur_linear_velocities = None
+        self.mode=2
         self.yaw = 0.0 # Current robot yaw in global frame
         
         # Costmap and emergency stop variables
@@ -91,9 +92,19 @@ class Control(Node):
         self.publisher_dest_reached = self.create_publisher(Bool,'/dest_reached',10)
         self.dwa_path_pub = self.create_publisher(Path, "/dwa_path", 10)
 
-        # Emergency stop service
-        self.srv = self.create_service(SetBool, '/emergency_stop', self.emergency_stop_request)
-        self.get_logger().info('emergency_stop service is ready.')
+        # Services
+        self.sev_run_dwa = self.create_service(Trigger, '/run_dwa', self.run_dwa_override_request)
+        self.get_logger().info('run_dwa service is ready.')
+ 
+        self.ser_traffic_red = self.create_service(SetBool, '/traffic_stop', self.traffic_stop_request)
+        self.get_logger().info('traffic_red service is ready.')
+ 
+ 
+        self.get_logger().info(f'Controller initialized. Default mode: {self.default_mode} (1=PP, 2=Stanley, 3=DWA)')
+        if self.default_mode not in [1, 2, 3]:
+            self.get_logger().error(f"Invalid default controller mode {self.default_mode}. Must be 1, 2, or 3.")
+            rclpy.shutdown()
+            sys.exit(1)
         
         # Initial controller mode setup (control_loop will manage switching)
         if self.mode == 1:
@@ -356,14 +367,14 @@ class Control(Node):
 
 
 
-    def __pub_ackermann(self, steering_angle, velocity=None, caller="Unknown"): # Added caller argument
+    def __pub_ackermann(self, steering_angle, velocity=None, caller="Unknown", override_stop=False): # Added override_stop
         msg = AckermannDrive()
         # REVERSING THE STEERING ANGLE AS REQUESTED:
-        steering_angle_deg = np.clip(math.degrees(-steering_angle), -self.max_steer, self.max_steer) 
+        steering_angle_deg = np.clip(math.degrees(-steering_angle), -self.max_steer, self.max_steer)
         msg.steering_angle = steering_angle_deg
-
+ 
         calculated_velocity = velocity # Use provided velocity if not None
-
+ 
         if calculated_velocity is None:
             # Calculate speed based on steering angle if no velocity was provided
             normalized_steering = abs(steering_angle_deg) / self.max_steer
@@ -372,29 +383,40 @@ class Control(Node):
             if calculated_velocity < self.min_velocity:
                 calculated_velocity = self.min_velocity
         
-        
-        # This allows DWA to drive the robot even if emergency_stop is technically True,
-        if self.emergency_stop and self.mode != 3: # If emergency stop is true AND we are NOT in DWA mode
+        # Priority for stopping: traffic_red_light > emergency stop (within restricted region)
+        if self.traffic_red_light or override_stop: # The new traffic light flag has highest priority for stopping
             msg.speed = 0.0
-            self.get_logger().info(f"Applying emergency stop speed 0.0 due to non-DWA mode (called by {caller}).")
+            self.get_logger().info(f"Applying forced stop speed 0.0 (called by {caller}, traffic_red_light: {self.traffic_red_light}, override_stop: {override_stop}).")
         else:
             msg.speed = calculated_velocity
-            self.get_logger().debug(f"Publishing speed: {msg.speed:.2f} (DWA or normal operation, called by {caller})")
-
-
+            self.get_logger().debug(f"Publishing speed: {msg.speed:.2f} (normal operation, called by {caller})")
+ 
+ 
         self.publisher_cmd_ackermann.publish(msg)
         self.get_logger().info(f'Steering: {steering_angle_deg:.2f} deg, Speed: {msg.speed:.2f} (from {caller})')
-
-
-     
-   def emergency_stop_request(self, request, response):
-        self.emergency_stop = request.data
-        msg = "Emergency stop activated" if self.emergency_stop else "Emergency stop cleared"
+    
+    
+    # Renamed service: emergency_stop -> run_dwa
+    def run_dwa_override_request(self, request, response):
+        #self.run_dwa_override = request.data
+        msg = "DWA override activated (forcing DWA)" if self.run_dwa_override else "DWA override cleared (reverting to normal control)"
         response.message = msg
         response.success = True
         self.get_logger().info(msg)
         return response
-        
+ 
+    # New service: traffic_red
+    def traffic_stop_request(self, request, response):
+        # This service will now simply toggle the state of run_dwa_override
+        # Each call flips the boolean.
+        self.run_dwa_override = not self.run_dwa_override
+        msg = "DWA override activated (forcing DWA)" if self.run_dwa_override else "DWA override cleared (reverting to normal control)"
+        response.message = msg
+        response.success = True
+        self.get_logger().info(msg)
+        return response
+ 
+   
         
     def detect_obstacle_for_dwa_trigger(self):
         """
@@ -682,18 +704,33 @@ class Control(Node):
                            
     
         
-     def control_loop(self):
-        self.get_logger().debug(f"Control loop iteration started. Current mode: {self.mode}, Emergency stop: {self.emergency_stop}")
-        
+    def control_loop(self):
+        # Highest priority check: Traffic Red Light
+        if self.traffic_red_light:
+            self.get_logger().info("Traffic light is RED. Car stopped.")
+            self.__pub_ackermann(0.0, 0.0, caller="Traffic Red Light", override_stop=True)
+            return # Stop and exit immediately
+ 
+        # Essential checks for data availability
+        if self.cur_position is None or self.last_waypoints is None or not self.last_waypoints:
+            self.get_logger().debug("Control loop: No current position or waypoints yet received. Stopping.")
+            self.__pub_ackermann(0.0, 0.0, caller="Control Loop (No Data)", override_stop=True)
+            return
+ 
+        if self.current_index >= len(self.last_waypoints):
+            self.get_logger().debug("Control loop: End of path, stopping.")
+            self.__pub_ackermann(0.0, 0.0, caller="Control Loop (End Path)", override_stop=True)
+            return
+ 
         previous_mode = self.mode # Store the mode before potential change
-
+ 
         # Determine the effective controller mode for this loop iteration
         effective_mode = self.mode # Default to the configured mode
-
+ 
         # Check for conditions that override the default mode to DWA
         obstacle_detected = self.detect_obstacle_for_dwa_trigger()
-
-        if self.emergency_stop:
+ 
+        if self.run_dwa_override:
             self.get_logger().info("Emergency Stop active. Forcing DWA.")
             effective_mode = 3
         elif obstacle_detected:
@@ -706,9 +743,9 @@ class Control(Node):
                 effective_mode=2
                 self.get_logger().debug("Calling Stanley controller.")
                 self.stanley_control()
-
-
-
+ 
+ 
+ 
         # Log mode changes only when they actually happen
         if effective_mode == 3 and previous_mode != 3:
             self.get_logger().warn("Switching to DWA controller due to override.")
@@ -730,7 +767,7 @@ class Control(Node):
         # Update the actual mode for the next iteration (important for persistent changes)
         self.mode = effective_mode
         self.get_logger().debug(f"Executing controller for mode: {self.mode}")
-
+ 
         # Execute the chosen controller
         if self.mode == 1:
             self.get_logger().debug("Calling Pure Pursuit controller.")
@@ -746,7 +783,6 @@ class Control(Node):
             self.__pub_ackermann(0.0, 0.0, caller="Unknown Mode")
         
         self.get_logger().debug("Control loop iteration finished.")
-        
        
 def main(args=None):
     rclpy.init(args=args)
