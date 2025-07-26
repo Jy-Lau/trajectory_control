@@ -158,7 +158,7 @@ class Control(Node):
         if self.current_index >= len(self.last_waypoints):
             # Already at or past the end of the path
             msg = Bool()
-            msg.data = True # Indicates destination reached
+            msg.data = False # Indicates destination reached
             self.publisher_dest_reached.publish(msg)
             self.last_waypoints = None # Clear path
             self.get_logger().info("End of path reached. Destination reached flag published.")
@@ -383,7 +383,7 @@ class Control(Node):
             if calculated_velocity < self.min_velocity:
                 calculated_velocity = self.min_velocity
         
-        # Priority for stopping: traffic_red_light > emergency stop (within restricted region)
+        # Priority for stopping: traffic_red_light >
         if self.traffic_red_light or override_stop: # The new traffic light flag has highest priority for stopping
             msg.speed = 0.0
             self.get_logger().info(f"Applying forced stop speed 0.0 (called by {caller}, traffic_red_light: {self.traffic_red_light}, override_stop: {override_stop}).")
@@ -407,10 +407,8 @@ class Control(Node):
  
     # New service: traffic_red
     def traffic_stop_request(self, request, response):
-        # This service will now simply toggle the state of run_dwa_override
-        # Each call flips the boolean.
-        self.run_dwa_override = not self.run_dwa_override
-        msg = "DWA override activated (forcing DWA)" if self.run_dwa_override else "DWA override cleared (reverting to normal control)"
+        self.traffic_red_light = request.data # Set traffic_red_light directly from the service request
+        msg = "Traffic light is RED (stopping car)." if self.traffic_red_light else "Traffic light is GREEN (resuming control)."
         response.message = msg
         response.success = True
         self.get_logger().info(msg)
