@@ -48,6 +48,7 @@ class Control(Node):
         self.dt = controller_params['dt']                      # Time step for prediction 
         self.v_res = controller_params['v_res']                # Velocity resolution for DWA sampling
         self.omega_res = controller_params['omega_res']        # Angular velocity resolution for DWA sampling
+        self.lookahead_distance_dwa = controller_params.get('lookahead_distance_dwa', 1.5)
         
         #  set to 2 (Stanley) .
         self.declare_parameter('controller_mode', 2) # Default to Stanley
