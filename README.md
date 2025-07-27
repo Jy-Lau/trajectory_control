@@ -244,15 +244,7 @@ python3 -m pytest trajectory_control/test/test_control.py
 ```bash
 python3 -m pytest --cov=trajectory_control.trajectory_control --cov-report=term --cov-report=html:control/test/htmlcov --cov-report=term-missing trajectory_control/test/test_control.py
 ```
-4. Refer to the already generated [HTML Coverage Report](trajectory_control/test/htmlcov/):
-⚠️ **Important:** Gitea cannot render standalone HTML reports directly in-browser. To view the full report:
-   - Navigate to the [HTML Coverage Report](trajectory_control/test/htmlcov/) folder.
-   - Download the **entire folder**.
-   - You can do this by cloning the repository:
-     ```bash
-     git clone https://git.hs-coburg.de/TEAM_BLAZE/trajectory_control.git
-     ```
-   - On your local machine, open [index.html](trajectory_control/test/htmlcov/index.html) in a browser.
+
 
 ## License
 
