@@ -67,11 +67,12 @@ graph LR
     decision_core["Decision Core"]:::grayEllipse
     arduino["Arduino"]:::grayEllipse
     rviz["RViz"]:::grayEllipse
+    obstacle_detection["Obstacle Detection"]:::grayEllipse
 
 
     odom -- "/odom" --> trajectory_control
     path_planning -- "/path_stage" --> trajectory_control
-
+    obstacle_detection-- "/cost_map" --> trajectory_control
     trajectory_control -- "/dest_reached" --> decision_core
 
     decision_core -- "/run_dwa" --> trajectory_control
@@ -90,7 +91,7 @@ graph LR
     classDef grayEllipse fill:#D3D3D3, color:#000000, stroke:#000000, stroke-width:1.5px;
 
     %% Apply ellipse shape to all nodes
-    class odom,path_planning,trajectory_control,decision_core,arduino,rviz ellipseClass;
+    class odom,path_planning,trajectory_control,decision_core,arduino,rviz,obstacle_detection ellipseClass;
 
 
 
