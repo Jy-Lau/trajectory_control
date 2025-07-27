@@ -11,6 +11,6 @@ predict_time:  2.0    # Prediction horizon
 dt: 0.1               # Time step for prediction
 v_res: 0.1            # Velocity resolution for DWA sampling
 omega_res: 0.1        # Angular velocity resolution for DWA sampling
-robot_length: 1.2     # Vehicle Length in  meters  
-robot_width : 1.1     # Vehicle Width in  meters
+robot_length: 0.85     # Vehicle Length in  meters  
+robot_width : 0.4    # Vehicle Width in  meters
 

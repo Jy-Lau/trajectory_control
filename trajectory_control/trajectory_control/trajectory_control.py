@@ -39,8 +39,6 @@ class Control(Node):
         self.threshold = controller_params['threshold']
         self.wheelbase = controller_params['wheelbase']
         self.k_gain = controller_params['k_gain']            
-        
-        
         # DWA Parameters
         self.robot_length = controller_params['robot_length']  # meters
         self.robot_width = controller_params['robot_width']    # meters
@@ -48,12 +46,10 @@ class Control(Node):
         self.dt = controller_params['dt']                      # Time step for prediction 
         self.v_res = controller_params['v_res']                # Velocity resolution for DWA sampling
         self.omega_res = controller_params['omega_res']        # Angular velocity resolution for DWA sampling
-        self.lookahead_distance_dwa = controller_params.get('lookahead_distance_dwa', 1.5)
-        
+        self.lookahead_distance_dwa = controller_params.get('lookahead_distance_dwa', 1.5) 
         #  set to 2 (Stanley) .
         self.declare_parameter('controller_mode', 2) # Default to Stanley
         self.default_mode = self.get_parameter('controller_mode').get_parameter_value().integer_value
-        
         # Internal state variables
         self.cur_position = None
         self.last_waypoints = None
@@ -74,8 +70,6 @@ class Control(Node):
         # Timers
         self.create_timer(1.0 / 30.0, self.update_waypoint_index)
         self.create_timer(1.0 / 30.0, self.control_loop) # This timer calls the selected controller
-
- 
         qos = QoSProfile(
             reliability=ReliabilityPolicy.RELIABLE,
             history=HistoryPolicy.KEEP_LAST,
@@ -86,27 +80,20 @@ class Control(Node):
         self.subscription_odom = self.create_subscription(Odometry, '/odom', self.callbackOdom, 10)
         self.subscription_path = self.create_subscription(Path, '/path_stage', self.callbackPath, 10)
         self.subscription_cost_map = self.create_subscription(OccupancyGrid, '/cost_map', self.callback_cost_map,qos  )
-
-
         # Publishers
         self.publisher_cmd_ackermann = self.create_publisher(AckermannDrive,'/ackermann_drive',30)
         self.publisher_dest_reached = self.create_publisher(Bool,'/dest_reached',10)
         self.dwa_path_pub = self.create_publisher(Path, "/dwa_path", 10)
-
         # Services
         self.sev_run_dwa = self.create_service(Trigger, '/run_dwa', self.run_dwa_override_request)
         self.get_logger().info('run_dwa service is ready.')
- 
         self.ser_traffic_red = self.create_service(SetBool, '/traffic_stop', self.traffic_stop_request)
         self.get_logger().info('traffic_red service is ready.')
- 
- 
         self.get_logger().info(f'Controller initialized. Default mode: {self.default_mode} (1=PP, 2=Stanley, 3=DWA)')
         if self.default_mode not in [1, 2, 3]:
             self.get_logger().error(f"Invalid default controller mode {self.default_mode}. Must be 1, 2, or 3.")
             rclpy.shutdown()
             sys.exit(1)
-        
         # Initial controller mode setup (control_loop will manage switching)
         if self.mode == 1:
             self.get_logger().info('Pure pursuit initialized!')
@@ -122,14 +109,12 @@ class Control(Node):
             self.get_logger().error(f"Invalid controller mode {self.mode}")
             rclpy.shutdown()
             sys.exit(1)
-
     def callbackOdom(self, msg):
         self.cur_position = msg.pose.pose.position
         cur_orientation = msg.pose.pose.orientation
         self.cur_linear_velocities = msg.twist.twist.linear
         # Extract roll, pitch, yaw
         _, _, self.yaw = euler_from_quaternion([cur_orientation.x, cur_orientation.y, cur_orientation.z, cur_orientation.w])  
-        
         
     def callbackPath(self, msg):
         #  msg is nav_msgs/Path
@@ -173,8 +158,6 @@ class Control(Node):
         if dist <= self.threshold:
             self.current_index += 1
             self.get_logger().info(f"Reached waypoint {self.current_index}/{len(self.last_waypoints)} at ({pose_x:.2f}, {pose_y:.2f}). Distance remaining to next WP: {dist:.2f}")
-
-
     def find_closest_path_waypoint(self, current_x, current_y, current_yaw):
         """
         Finds the closest waypoint on the global path that is ahead of the robot.
@@ -366,8 +349,6 @@ class Control(Node):
         self.get_logger().info(f'Pose x:{closest_x:.2f}, y:{closest_y:.2f} at wp index {self.current_index}, heading error: {heading_error:.2f}, cte: {cross_track_error:.2f}, cross track steering:{cross_track_steering:.2f}')
         self.__pub_ackermann(steering_angle, caller="Stanley")
 
-
-
     def __pub_ackermann(self, steering_angle, velocity=None, caller="Unknown", override_stop=False): # Added override_stop
         msg = AckermannDrive()
         # REVERSING THE STEERING ANGLE AS REQUESTED:
@@ -395,8 +376,6 @@ class Control(Node):
  
         self.publisher_cmd_ackermann.publish(msg)
         self.get_logger().info(f'Steering: {steering_angle_deg:.2f} deg, Speed: {msg.speed:.2f} (from {caller})')
-    
-    
     # Renamed service: emergency_stop -> run_dwa
     def run_dwa_override_request(self, request, response):
         #self.run_dwa_override = request.data

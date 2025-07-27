@@ -1,0 +1,40 @@
+================================================
+  NLOC    CCN   token  PARAM  length  location  
+------------------------------------------------
+      76      6    665      1     103 __init__@22-124@../trajectory_control/trajectory_control/trajectory_control.py
+       5      1     66      2       6 callbackOdom@126-131@../trajectory_control/trajectory_control/trajectory_control.py
+       8      3     74      2      10 callbackPath@134-143@../trajectory_control/trajectory_control/trajectory_control.py
+       8      1     97      2       8 callback_cost_map@145-152@../trajectory_control/trajectory_control/trajectory_control.py
+      17      5    128      1      21 update_waypoint_index@155-175@../trajectory_control/trajectory_control/trajectory_control.py
+      20      8    179      4      37 find_closest_path_waypoint@178-214@../trajectory_control/trajectory_control/trajectory_control.py
+      46     12    381      3      82 get_dwa_lookahead_goal@216-297@../trajectory_control/trajectory_control/trajectory_control.py
+      18      5    189      1      22 pure_pursuit@300-321@../trajectory_control/trajectory_control/trajectory_control.py
+      31      6    378      1      45 stanley_control@323-367@../trajectory_control/trajectory_control/trajectory_control.py
+      18      5    161      5      27 __pub_ackermann@371-397@../trajectory_control/trajectory_control/trajectory_control.py
+       6      2     40      3       7 run_dwa_override_request@401-407@../trajectory_control/trajectory_control/trajectory_control.py
+       7      2     47      3       7 traffic_stop_request@410-416@../trajectory_control/trajectory_control/trajectory_control.py
+      21      8    174      1      36 detect_obstacle_for_dwa_trigger@420-455@../trajectory_control/trajectory_control/trajectory_control.py
+      71     18    672      1     138 run_dwa@458-595@../trajectory_control/trajectory_control/trajectory_control.py
+      32      7    239      4      63 check_collision@599-661@../trajectory_control/trajectory_control/trajectory_control.py
+      19      3    165      2      27 publish_dwa_path@667-693@../trajectory_control/trajectory_control/trajectory_control.py
+       7      1     57      2       8 yaw_to_quaternion@695-702@../trajectory_control/trajectory_control/trajectory_control.py
+      57     21    477      1      79 control_loop@706-784@../trajectory_control/trajectory_control/trajectory_control.py
+       6      1     36      1       6 main@786-791@../trajectory_control/trajectory_control/trajectory_control.py
+2 file analyzed.
+==============================================================
+NLOC    Avg.NLOC  AvgCCN  Avg.token  function_cnt    file
+--------------------------------------------------------------
+    491      24.9     6.1      222.4        19     ../trajectory_control/trajectory_control/trajectory_control.py
+      0       0.0     0.0        0.0         0     ../trajectory_control/trajectory_control/__init__.py
+
+===========================================================================================================
+!!!! Warnings (cyclomatic_complexity > 15 or length > 1000 or nloc > 1000000 or parameter_count > 100) !!!!
+================================================
+  NLOC    CCN   token  PARAM  length  location  
+------------------------------------------------
+      71     18    672      1     138 run_dwa@458-595@../trajectory_control/trajectory_control/trajectory_control.py
+      57     21    477      1      79 control_loop@706-784@../trajectory_control/trajectory_control/trajectory_control.py
+==========================================================================================
+Total nloc   Avg.NLOC  AvgCCN  Avg.token   Fun Cnt  Warning cnt   Fun Rt   nloc Rt
+------------------------------------------------------------------------------------------
+       491      24.9     6.1      222.4       19            2      0.11    0.27

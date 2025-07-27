@@ -1,0 +1,19 @@
+============================= test session starts ==============================
+platform linux -- Python 3.10.12, pytest-8.4.0, pluggy-1.6.0
+rootdir: /home/tarek/trajectory_control/src/trajectory_control
+plugins: ament-xmllint-0.12.12, ament-flake8-0.12.12, ament-pep257-0.12.12, launch-testing-ros-0.19.9, ament-lint-0.12.12, ament-copyright-0.12.12, launch-testing-1.0.8, cov-6.2.1, colcon-core-0.19.0
+collected 12 items
+
+test_trajectory_control.py ............                                        [100%]
+
+================================ tests coverage ================================
+_______________ coverage: platform linux, python 3.10.12-final-0 _______________
+
+Name                                                                                                                       Stmts   Miss  Cover
+----------------------------------------------------------------------------------------------------------------------------------------------
+/home/tarek/trajectory_control/install/trajectory_control/lib/python3.10/site-packages/trajectory_control/__init__.py                 0      0   100%
+/home/tarek/trajectory_control/install/trajectory_control/lib/python3.10/site-packages/trajectory_control/control.py                 215     23    89%
+----------------------------------------------------------------------------------------------------------------------------------------------
+TOTAL                                                                                                                        215     23    89%
+============================== 12 passed in 0.55s ==============================
+
