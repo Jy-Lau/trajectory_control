@@ -4,7 +4,18 @@ ROS2 Trajectory Control package for Team Blaze.
 ## Main Contributor
 [Tarek Abdelmeguid](https://git.hs-coburg.de/Tarek_Abdelmeguid)
 
-
+## Table of Contents
+- [Overview](#overview)
+- [Architecture Diagram](#architecture-diagram)
+- [user story ](#user_story)
+- [Nodes](#nodes)
+- [How DWA Works](#how-dwa-works)
+- [Demonstration Videos](#demonstration-videos)
+- [Testing Insights](#testing-insights)
+- [Installation](#installation)
+- [Usage](#usage)
+- [Testing](#testing)
+- [License](#license)
 
 ## Overview
 
@@ -48,14 +59,7 @@ Result:
 
 Ensures safe and adaptive vehicle control in dynamic environments
 
-## Table of Contents
-- [Architecture Diagram](#architecture-diagram)
-- [Nodes](#nodes)
-- [User story](#user-story)
-- [Installation](#installation)
-- [Usage](#usage)
-- [Testing](#testing)
-- [License](#license)
+
 
 ## Architecture diagram
 ```mermaid
@@ -94,10 +98,12 @@ graph LR
     class odom,path_planning,trajectory_control,decision_core,arduino,rviz,obstacle_detection ellipseClass;
 
 
-
 ```
 
-## User story 1.1
+
+    
+
+## User story
 **1.1)** **As a  trajectory control component, I want to generate local collision-free trajectories based on the current vehicle position, costmap, and global path,so that the ego-vehicle can avoid obstacles in real time while following the intended path**.
 
 ### Acceptance criterias
@@ -164,6 +170,64 @@ Vehicle Width :0.4 m
 |------------------------|---------------------------|------------------------------------------------------------------------------|
 | `/traffic_stop`      | `std_srvs/srv/SetBool`    | When it's called with data=True, it means a red traffic light has been detected, so the car must stop.When it's False, the traffic light is green or clear, so the car can continue driving.|
 | `/run_dwa`      | `std_srvs/srv/SetBool`    | When it's called with data=True, it means there's an obstacle ahead, so the system switches to the DWA controller to avoid it.When it's False, there’s no obstacle, and the system uses the Stanley controller to follow the path normally.|
+
+## How DWA works 
+The Dynamic Window Approach (DWA) is a local path planning algorithm used by autonomous vehicles to avoid obstacles in real time while following a global path.
+
+ **What It Does**
+DWA helps the robot decide the best steering and speed to avoid collisions and stay close to the desired route.
+
+It works in short time windows, predicting several possible paths and picking the safest and most efficient one.
+
+ **How It Works** (In Steps)
+Get current state of the robot (position, speed, etc.).
+
+Sample possible motion commands (different speeds and steering angles).
+
+Simulate each motion for a short time to predict where the robot would go.
+
+Check for collisions using the costmap (obstacle grid).
+
+`Score the valid trajectories`:
+
+How close it stays to the global path.
+
+How smooth and fast it is.
+
+How safe it is (no collisions).
+
+Pick the best path and send it as a driving command.
+
+Repeat this process constantly in real time.
+
+
+**Flowchart**
+
+<div style="transform: scale(0.2); transform-origin: top left;">
+  <!-- Mermaid chart SVG output here -->
+
+```mermaid
+flowchart TD
+    A[🚗 Start DWA] --> B[📍 Get current pose\nfrom /odom]
+    B --> C[🗺️ Get global path\nfrom /path_stage]
+    C --> D[🧱 Get local costmap\nfrom /cost_map]
+    D --> E[⚙️ Generate velocity samples\nv, omega]
+    E --> F[🔄 Simulate trajectories]
+    F --> G[🛑 Check each trajectory\nfor collisions]
+    G --> H[📊 Score valid trajectories - goal, clearance, speed]
+    H --> I[✅ Select best trajectory]
+    I --> J[📤 Send AckermannDrive\nto /ackermann_drive]
+    J --> K{🚧 Obstacle avoided?}
+    K -- Yes --> L[🔁 Switch back to\nStanley Controller]
+    K -- No --> E
+
+    %% Style: Ellipse shape and light gray fill for all nodes
+    classDef ellipseClass fill:#D3D3D3,stroke:#000,stroke-width:1.0px;
+    class A,B,C,D,E,F,G,H,I,J,K,L ellipseClass;
+
+
+```
+</div>
 
 
 ## Demonstration Videos
