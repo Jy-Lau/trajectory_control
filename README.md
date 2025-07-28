@@ -162,7 +162,8 @@ Vehicle Width :0.4 m
 
 | Service Name           | Type                      | Description                                                                  |
 |------------------------|---------------------------|------------------------------------------------------------------------------|
-| `/emergency_stop`      | `std_srvs/srv/SetBool`    | Activates or deactivates emergency stop. Stops vehicle movement when active.|
+| `/traffic_stop`      | `std_srvs/srv/SetBool`    | When it's called with data=True, it means a red traffic light has been detected, so the car must stop.When it's False, the traffic light is green or clear, so the car can continue driving.|
+| `/run_dwa`      | `std_srvs/srv/SetBool`    | When it's called with data=True, it means there's an obstacle ahead, so the system switches to the DWA controller to avoid it.When it's False, there’s no obstacle, and the system uses the Stanley controller to follow the path normally.|
 
 
 ## Demonstration Videos
