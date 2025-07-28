@@ -13,4 +13,5 @@ v_res: 0.1            # Velocity resolution for DWA sampling
 omega_res: 0.1        # Angular velocity resolution for DWA sampling
 robot_length: 0.85     # Vehicle Length in  meters  
 robot_width : 0.4    # Vehicle Width in  meters
+lookahead_distance_dwa : 1.5  # Distance ahead to simulate trajectories for DWA (in meters)
 
